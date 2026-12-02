@@ -1,17 +1,6 @@
-# Dependencies
 node_modules/
-
-# Build output
 dist/
-
-# Environment & local overrides
+.vite/
+*.log
 .env
-.env.*
-!.env.example
-
-# Vercel
-.vercel
-
-# Editor / OS
-.DS_Store
-Thumbs.db
+tsconfig.tsbuildinfo
