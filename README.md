@@ -21,8 +21,8 @@ A React + TypeScript + Vite examination portal backed by **Google Firebase Realt
 ### Teacher / Admin Studio
 - **Passcode Protected** (default passcode: `admin123`, configurable via `VITE_ADMIN_PASSCODE`).
 - **JSON Quiz Importer & Editor**:
-  - Upload a `.json` file (see `sample-quiz.json`), drag-and-drop, download a template, or edit JSON live.
-  - Configure **Subject**, **Quiz Title**, **Timer (minutes & seconds)**, **Access Code**, and **individual marks for each question** (or bulk-apply uniform marks).
+  - Upload or paste quiz JSON (see `sample-quiz.json`), click **Apply JSON** to load it into the editor, or use **Clear** to empty the JSON text area.
+  - Download a template and configure **Subject**, **Quiz Title**, **Timer (minutes & seconds)**, **Access Code**, and **individual marks for each question** (or bulk-apply uniform marks).
 - **Live Results & Proctoring Monitor**:
   - Real-time stream of student scores, time taken, submission trigger (`manual_submit`, `timer_expired`, `fullscreen_exit`, `window_switch`, `screenshot_attempt`), and logged violations.
   - Export results to CSV or reset an individual student's Submit-Once lock if needed.

@@ -59,6 +59,7 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
     shuffleQuestions: SAMPLE_QUIZ_OBJECT.shuffleQuestions,
     questions: SAMPLE_QUIZ_OBJECT.questions,
   }));
+  const [jsonApplied, setJsonApplied] = useState(true);
   const [editingQuizId, setEditingQuizId] = useState<string | undefined>(undefined);
   const [parseErrors, setParseErrors] = useState<string[]>([]);
   const [publishBusy, setPublishBusy] = useState(false);
@@ -129,14 +130,39 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
   const applyJsonText = (text: string) => {
     setRawJson(text);
     setPublishMsg(null);
+    if (!text.trim()) {
+      setParseErrors(['Quiz JSON is empty.']);
+      setJsonApplied(false);
+      return;
+    }
+
     const res = parseQuizJson(text);
     if (res.errors.length > 0 || !res.draft) {
       setParseErrors(res.errors);
+      setJsonApplied(false);
       return;
     }
     setParseErrors([]);
     setDraft(res.draft);
+    setJsonApplied(true);
   };
+
+  const handleJsonTextChange = (text: string) => {
+    setRawJson(text);
+    setPublishMsg(null);
+    setJsonApplied(false);
+    setParseErrors(text.trim() ? parseQuizJson(text).errors : []);
+  };
+
+  const handleClearJson = () => {
+    setRawJson('');
+    setParseErrors([]);
+    setJsonApplied(false);
+    setEditingQuizId(undefined);
+    setPublishMsg(null);
+  };
+
+  const handleApplyJson = () => applyJsonText(rawJson);
 
   const handleFileUpload = async (file: File) => {
     const text = await file.text();
@@ -198,6 +224,13 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
 
   const handlePublish = async () => {
     setPublishMsg(null);
+    if (!jsonApplied || !rawJson.trim() || parseErrors.length > 0) {
+      setPublishMsg({
+        type: 'error',
+        text: 'Enter valid quiz JSON and click Apply JSON before publishing.',
+      });
+      return;
+    }
     if (!draft.subject.trim() || !draft.title.trim()) {
       setPublishMsg({
         type: 'error',
@@ -251,6 +284,7 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
     };
     setDraft(loadedDraft);
     setRawJson(JSON.stringify(loadedDraft, null, 2));
+    setJsonApplied(true);
     setParseErrors([]);
     setPublishMsg(null);
     setTab('create');
@@ -407,15 +441,34 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
             </div>
 
             <label className="field" style={{ marginTop: '1rem' }}>
-              <span>JSON Editor (Live Validation)</span>
+              <span>Paste / Type Quiz JSON</span>
               <textarea
                 className="json-textarea mono"
                 rows={16}
                 value={rawJson}
-                onChange={(e) => applyJsonText(e.target.value)}
+                onChange={(e) => handleJsonTextChange(e.target.value)}
                 spellCheck={false}
               />
             </label>
+
+            <div className="row-actions json-editor-actions">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={!rawJson}
+                onClick={handleClearJson}
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={!rawJson.trim() || parseErrors.length > 0}
+                onClick={handleApplyJson}
+              >
+                Apply JSON
+              </button>
+            </div>
 
             {parseErrors.length > 0 && (
               <div className="alert alert-danger" style={{ marginTop: '0.75rem' }}>
@@ -428,6 +481,15 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
                   </ul>
                 </div>
               </div>
+            )}
+            {parseErrors.length === 0 && (
+              <p className="muted json-editor-status" role="status">
+                {!rawJson.trim()
+                  ? 'Editor cleared. Paste quiz JSON, then click Apply JSON.'
+                  : jsonApplied
+                    ? 'Valid JSON is loaded into the quiz settings.'
+                    : 'JSON is valid. Click Apply JSON to load it into the quiz settings.'}
+              </p>
             )}
           </section>
 
@@ -678,7 +740,7 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
               <button
                 type="button"
                 className="btn btn-primary btn-lg"
-                disabled={publishBusy || parseErrors.length > 0}
+                disabled={publishBusy || !jsonApplied || parseErrors.length > 0}
                 onClick={handlePublish}
               >
                 <Upload size={18} />
