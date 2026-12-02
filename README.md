@@ -16,6 +16,7 @@ A React + TypeScript + Vite examination portal backed by **Google Firebase Realt
   - *(Note: Web browsers cannot intercept OS/hardware screenshots outside the browser sandbox, so clipboard overwrite, privacy shield, auto-submit on shortcuts, and student watermarking work together as defense-in-depth.)*
 - **Submit-Once Enforcement**:
   - Enforced atomically using `runTransaction` on `attempts/{quizId}/{studentKey}` and `submissions/{quizId}/{studentKey}` in Firebase Realtime Database, backed by recommended `database.rules.json` rules (`!data.exists()`).
+- **Post-Submission Quiz Review**: Students can review each question, their selected answer, the correct answer, marks earned, and any explanation after submitting. Review details are saved with the submission so they remain available from the Student Hub.
 
 ### Teacher / Admin Studio
 - **Passcode Protected** (default passcode: `admin123`, configurable via `VITE_ADMIN_PASSCODE`).
