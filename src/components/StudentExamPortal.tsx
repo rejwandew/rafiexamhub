@@ -180,6 +180,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           studentId: studentId.trim(),
           studentEmail: studentEmail.trim() || undefined,
           answers: currentAnswers,
+          reviewQuestions: questions,
           score: Number(score.toFixed(2)),
           totalMarks: Number(totalMarks.toFixed(2)),
           correctCount,
@@ -209,6 +210,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           studentName: studentName.trim(),
           studentId: studentId.trim(),
           answers: currentAnswers,
+          reviewQuestions: questions,
           score: Number(score.toFixed(2)),
           totalMarks: Number(totalMarks.toFixed(2)),
           correctCount,
@@ -378,6 +380,11 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
   if (stage === 'submitted' && receipt) {
     const badge = reasonBadgeLabel(receipt.reason);
+    const reviewQuestions =
+      receipt.reviewQuestions ??
+      (activeQuizRef.current?.id === receipt.quizId
+        ? examQuestions
+        : quizzes.find((quiz) => quiz.id === receipt.quizId)?.questions ?? []);
     return (
       <div className="portal-shell">
         <div className="card receipt-card">
@@ -418,6 +425,87 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
               </strong>
             </div>
           </div>
+
+          <section className="review-section">
+            <h3>Quiz Review</h3>
+            <p className="muted">
+              Review your selected answers and compare them with the correct answers.
+            </p>
+            {reviewQuestions.length === 0 ? (
+              <p className="empty-review">
+                Question details are unavailable for this older submission.
+              </p>
+            ) : (
+              <div className="review-question-list">
+                {reviewQuestions.map((question, index) => {
+                  const selectedIndex = receipt.answers[question.id];
+                  const wasAnswered = typeof selectedIndex === 'number';
+                  const isCorrect = selectedIndex === question.correctIndex;
+                  const marks = Number(question.marks || 1);
+                  return (
+                    <article
+                      className={`review-question-card ${
+                        !wasAnswered ? 'unanswered' : isCorrect ? 'correct' : 'incorrect'
+                      }`}
+                      key={question.id}
+                    >
+                      <div className="review-question-header">
+                        <strong>
+                          Question {index + 1}: {question.question}
+                        </strong>
+                        <span
+                          className={`pill pill-${!wasAnswered ? 'warn' : isCorrect ? 'success' : 'danger'}`}
+                        >
+                          {!wasAnswered ? 'Unanswered' : isCorrect ? 'Correct' : 'Incorrect'}
+                        </span>
+                      </div>
+                      <p className="review-marks">
+                        Marks: {isCorrect ? marks : 0} / {marks}
+                      </p>
+                      <div className="review-options">
+                        {question.options.map((option, optionIndex) => {
+                          const isSelected = selectedIndex === optionIndex;
+                          const isAnswer = question.correctIndex === optionIndex;
+                          const optionState = isAnswer
+                            ? 'correct'
+                            : isSelected
+                              ? 'incorrect'
+                              : '';
+                          return (
+                            <div
+                              className={`review-option ${optionState}`}
+                              key={`${question.id}-${optionIndex}`}
+                            >
+                              <span className="option-letter">
+                                {String.fromCharCode(65 + optionIndex)}
+                              </span>
+                              <span className="option-text">{option}</span>
+                              {isAnswer && (
+                                <span className="review-option-label">
+                                  {isSelected ? 'Your answer · Correct' : 'Correct answer'}
+                                </span>
+                              )}
+                              {isSelected && !isAnswer && (
+                                <span className="review-option-label">Your answer</span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {!wasAnswered && (
+                        <p className="review-unanswered">You did not answer this question.</p>
+                      )}
+                      {question.explanation && (
+                        <p className="review-explanation">
+                          <strong>Explanation:</strong> {question.explanation}
+                        </p>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
 
           <div className="receipt-meta-grid">
             <div>
@@ -461,7 +549,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           <div className="receipt-footer">
             <Lock size={16} />
             <span>
-              Your answers are permanently sealed. Re-attempts for{' '}
+              Your submission is locked. Re-attempts for{' '}
               <strong>{receipt.studentEmail || receipt.studentId}</strong> are blocked.
             </span>
           </div>
@@ -721,6 +809,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                     <th>Trigger</th>
                     <th>Violations</th>
                     <th>Submitted</th>
+                    <th>Review</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -746,6 +835,18 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                         </td>
                         <td>{s.violations?.length || 0}</td>
                         <td>{new Date(s.submittedAt).toLocaleString()}</td>
+                        <td>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => {
+                              setReceipt(s);
+                              setStage('submitted');
+                            }}
+                          >
+                            Review
+                          </button>
+                        </td>
                       </tr>
                     );
                   })}
