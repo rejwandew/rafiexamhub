@@ -378,7 +378,7 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
 
       <div className="admin-user-bar">
         <span className="muted">
-          Signed in as <strong>{adminEmail}</strong> Â· Admin
+          Signed in as <strong>{adminEmail}</strong> - Admin
         </span>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => void onSignOut()}>
           Sign out
@@ -502,7 +502,7 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
                 </p>
               </div>
               <span className="pill pill-marks">
-                Total: {totalDraftMarks} Marks â€¢ {draft.questions.length} Qs
+                Total: {totalDraftMarks} Marks - {draft.questions.length} Qs
               </span>
             </div>
 
@@ -779,8 +779,8 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
                     </div>
                     <h4>{q.title}</h4>
                     <p className="muted">
-                      {q.questions.length} Questions â€¢ {q.totalMarks} Total Marks â€¢
-                      Timer: {q.timerMinutes}m {q.timerSeconds}s â€¢ ID:{' '}
+                      {q.questions.length} Questions - {q.totalMarks} Total Marks -
+                      Timer: {q.timerMinutes}m {q.timerSeconds}s - ID:{' '}
                       <code>{q.id}</code>
                     </p>
                   </div>
@@ -951,7 +951,7 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
             <input
               type="search"
               style={{ flex: 1 }}
-              placeholder="Search by name, email address, or student IDâ€¦"
+              placeholder="Search by name, email address, or student ID..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -961,7 +961,7 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
               disabled={searchLoading || !searchQuery.trim()}
             >
               <Search size={15} />
-              {searchLoading ? 'Searchingâ€¦' : 'Search Results'}
+              {searchLoading ? 'Searching...' : 'Search Results'}
             </button>
           </form>
 

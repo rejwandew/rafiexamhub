@@ -11,7 +11,7 @@ import { getAuth } from 'firebase/auth';
 
 export const auth = getAuth(app);
 
-/** The single owner/admin email — you can manage additional admins in Firebase yourself. */
+/** The single owner/admin email - you can manage additional admins in Firebase yourself. */
 export const OWNER_ADMIN_EMAIL = 'rejwandew92@gmail.com';
 
 export type AppRole = 'admin' | 'student' | 'pending';
@@ -36,7 +36,7 @@ async function resolveRole(user: User): Promise<AppRole> {
   try {
     const adminSnap = await get(ref(db, `admins/${emailKey}`));
     if (adminSnap.exists()) return 'admin';
-    // Owner is always an admin — self-register the owner node on first sign-in
+    // Owner is always an admin - self-register the owner node on first sign-in.
     if (email === OWNER_ADMIN_EMAIL) {
       await setAdminNode(user);
       return 'admin';

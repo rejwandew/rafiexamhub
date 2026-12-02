@@ -14,6 +14,10 @@ import type {
   QuizDefinition,
   StudentSubmission,
 } from '../types/quiz';
+import {
+  removeNonEnglishCharacters,
+  sanitizeQuizTextFields,
+} from './quizJson';
 
 export function sanitizeStudentKey(studentId: string): string {
   return studentId
@@ -35,7 +39,7 @@ export function getLocalSubmittedReceipt(
     const key = sanitizeStudentKey(studentId);
     if (!key) return null;
     const raw = window.localStorage.getItem(localSubmissionKey(quizId, key));
-    return raw ? (JSON.parse(raw) as StudentSubmission) : null;
+    return raw ? sanitizeSubmissionText(JSON.parse(raw) as StudentSubmission) : null;
   } catch {
     return null;
   }
@@ -60,6 +64,23 @@ function clearLocalSubmittedReceipt(quizId: string, studentKey: string): void {
   } catch {
     // Ignore
   }
+}
+
+function sanitizeSubmissionText(submission: StudentSubmission): StudentSubmission {
+  return {
+    ...submission,
+    quizTitle: removeNonEnglishCharacters(submission.quizTitle),
+    subject: removeNonEnglishCharacters(submission.subject),
+    reviewQuestions: submission.reviewQuestions?.map((question) => ({
+      ...question,
+      question: removeNonEnglishCharacters(question.question),
+      options: question.options.map(removeNonEnglishCharacters),
+      explanation:
+        typeof question.explanation === 'string'
+          ? removeNonEnglishCharacters(question.explanation)
+          : undefined,
+    })),
+  };
 }
 
 export async function testRealtimeConnection(): Promise<{
@@ -95,6 +116,7 @@ export function subscribeQuizzes(
       }
       const list = Object.values(val)
         .filter((q) => q && Array.isArray(q.questions))
+        .map(sanitizeQuizTextFields)
         .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
       onData(list);
     },
@@ -106,7 +128,7 @@ export function subscribeQuizzes(
 
 export async function publishQuiz(quiz: QuizDefinition): Promise<void> {
   const quizRef = ref(db, `quizzes/${quiz.id}`);
-  await set(quizRef, quiz);
+  await set(quizRef, sanitizeQuizTextFields(quiz));
 }
 
 export async function toggleQuizActive(
@@ -147,7 +169,7 @@ export async function checkAlreadySubmittedOrAttempted(
 
   const subSnap = await get(ref(db, `submissions/${quizId}/${key}`));
   if (subSnap.exists()) {
-    const existing = subSnap.val() as StudentSubmission;
+    const existing = sanitizeSubmissionText(subSnap.val() as StudentSubmission);
     saveLocalSubmittedReceipt(existing);
     return {
       blocked: true,
@@ -225,10 +247,10 @@ export async function submitExamOnce(
   submission: StudentSubmission;
 }> {
   const key = sanitizeStudentKey(submission.studentId);
-  const fullSubmission: StudentSubmission = {
+  const fullSubmission = sanitizeSubmissionText({
     ...submission,
     id: key,
-  };
+  });
 
   const subRef = ref(db, `submissions/${submission.quizId}/${key}`);
 
@@ -242,7 +264,7 @@ export async function submitExamOnce(
   if (!tx.committed) {
     const existingSnap = await get(subRef);
     const existing = existingSnap.exists()
-      ? (existingSnap.val() as StudentSubmission)
+      ? sanitizeSubmissionText(existingSnap.val() as StudentSubmission)
       : fullSubmission;
     saveLocalSubmittedReceipt(existing);
     return {
@@ -283,7 +305,7 @@ export function subscribeSubmissions(
         onData([]);
         return;
       }
-      const list = Object.values(val).sort(
+      const list = Object.values(val).map(sanitizeSubmissionText).sort(
         (a, b) => (b.submittedAt || 0) - (a.submittedAt || 0)
       );
       onData(list);
@@ -313,7 +335,7 @@ export async function fetchAllSubmissions(): Promise<StudentSubmission[]> {
   const all: StudentSubmission[] = [];
   for (const quizId of Object.keys(val)) {
     for (const sub of Object.values(val[quizId] || {})) {
-      if (sub && sub.quizId) all.push(sub);
+      if (sub && sub.quizId) all.push(sanitizeSubmissionText(sub));
     }
   }
   return all.sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));

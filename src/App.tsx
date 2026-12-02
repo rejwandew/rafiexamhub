@@ -73,7 +73,7 @@ export const App: React.FC = () => {
     setRole('student');
   };
 
-  // ── Authentication gate: Google sign-in is mandatory for everyone ──
+  // Authentication gate: Google sign-in is mandatory for everyone.
   if (!authReady) {
     return (
       <div className="auth-loading">
@@ -95,7 +95,7 @@ export const App: React.FC = () => {
           <h1>ShieldExam</h1>
           <p className="muted">
             Anti-Theft Proctored Exam Platform. Sign in with your Google account to
-            continue — students get their exam hub, teachers get the Admin Studio.
+            continue - students get their exam hub, teachers get the Admin Studio.
           </p>
           {authError && (
             <div className="alert alert-danger">
@@ -109,7 +109,7 @@ export const App: React.FC = () => {
             disabled={authBusy}
             onClick={() => void handleGoogleSignIn()}
           >
-            {authBusy ? 'Opening Google Sign-In…' : 'Sign in with Google'}
+            {authBusy ? 'Opening Google Sign-In...' : 'Sign in with Google'}
           </button>
         </div>
       </div>

@@ -109,7 +109,7 @@ export function useAntiTheftExam({
       }
 
       if (armedFullscreenRef.current && !autoSubmittedRef.current) {
-        activatePrivacyShield('Fullscreen exited — submitting exam...', 0);
+        activatePrivacyShield('Fullscreen exited - submitting exam...', 0);
         triggerAutoSubmit(
           'fullscreen_exit',
           'fullscreen_exit',
@@ -120,7 +120,7 @@ export function useAntiTheftExam({
 
     const handleVisibilityChange = () => {
       if (document.hidden && !autoSubmittedRef.current) {
-        activatePrivacyShield('Tab / window hidden — protected content obscured', 0);
+        activatePrivacyShield('Tab / window hidden - protected content obscured', 0);
         const event: ViolationEvent = {
           type: 'tab_hidden',
           message: 'Browser tab lost visibility (tab switch or minimized).',
@@ -144,7 +144,7 @@ export function useAntiTheftExam({
       if (Date.now() < graceUntilRef.current) return;
       if (autoSubmittedRef.current) return;
 
-      activatePrivacyShield('Window focus lost — protected content obscured', 2500);
+      activatePrivacyShield('Window focus lost - protected content obscured', 2500);
       const event: ViolationEvent = {
         type: 'window_blur',
         message: 'Exam window lost focus (Alt+Tab or external window switch).',
@@ -187,11 +187,11 @@ export function useAntiTheftExam({
         // Best-effort clipboard overwrite to neutralize PrintScreen buffer
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard
-            .writeText('Protected Examination — Screenshots Prohibited')
+            .writeText('Protected Examination - Screenshots Prohibited')
             .catch(() => undefined);
         }
 
-        activatePrivacyShield('Screenshot attempt detected — screen obscured', 3000);
+        activatePrivacyShield('Screenshot attempt detected - screen obscured', 3000);
         const event: ViolationEvent = {
           type: 'screenshot_attempt',
           message: `Blocked screenshot shortcut (${e.key || e.code}).`,

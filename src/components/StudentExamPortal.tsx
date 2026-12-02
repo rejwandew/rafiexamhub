@@ -27,7 +27,6 @@ import type {
   SubmissionReason,
   ViolationEvent,
 } from '../types/quiz';
-import { WatermarkOverlay } from './WatermarkOverlay';
 
 interface StudentExamPortalProps {
   quizzes: QuizDefinition[];
@@ -279,6 +278,14 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     setAnswers(next);
   };
 
+  const handleClearAnswer = (questionId: string) => {
+    if (hasSubmittedRef.current) return;
+    const next = { ...answersRef.current };
+    delete next[questionId];
+    answersRef.current = next;
+    setAnswers(next);
+  };
+
   const handleStartExam = async (e: React.FormEvent) => {
     e.preventDefault();
     setGateError(null);
@@ -482,7 +489,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                               <span className="option-text">{option}</span>
                               {isAnswer && (
                                 <span className="review-option-label">
-                                  {isSelected ? 'Your answer · Correct' : 'Correct answer'}
+                                  {isSelected ? 'Your answer - Correct' : 'Correct answer'}
                                 </span>
                               )}
                               {isSelected && !isAnswer && (
@@ -517,7 +524,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             <div>
               <span className="muted">Subject & Exam</span>
               <p>
-                {receipt.subject} — {receipt.quizTitle}
+                {receipt.subject} - {receipt.quizTitle}
               </p>
             </div>
             <div>
@@ -539,7 +546,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                     <span className="mono">
                       {new Date(v.timestamp).toLocaleTimeString()}
                     </span>{' '}
-                    — <strong>{v.type}</strong>: {v.message}
+                    - <strong>{v.type}</strong>: {v.message}
                   </li>
                 ))}
               </ul>
@@ -577,12 +584,6 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
     return (
       <div className="exam-fullscreen-container no-select">
-        <WatermarkOverlay
-          studentName={studentName}
-          studentId={studentId}
-          quizId={selectedQuiz.id}
-        />
-
         {privacyShieldReason && (
           <div className="privacy-shield">
             <EyeOff size={48} />
@@ -604,9 +605,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             <span className="subject-tag">{selectedQuiz.subject}</span>
             <div>
               <h1>{selectedQuiz.title}</h1>
-              <p className="muted-light">
-                {studentName} ({studentId}) • Anti-Theft Lock Active
-              </p>
+              <p className="muted-light">Anti-Theft Lock Active</p>
             </div>
           </div>
 
@@ -679,6 +678,16 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                     Previous
                   </button>
 
+                  {typeof answers[currentQ.id] === 'number' && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => handleClearAnswer(currentQ.id)}
+                    >
+                      Clear answer
+                    </button>
+                  )}
+
                   {currentIndex < examQuestions.length - 1 ? (
                     <button
                       type="button"
@@ -737,7 +746,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                 <ShieldAlert size={16} /> Active Protection
               </h4>
               <ul>
-                <li>Fullscreen locked — exiting auto-submits</li>
+                <li>Fullscreen locked - exiting auto-submits</li>
                 <li>Window/tab switching auto-submits</li>
                 <li>Screenshots, copy, right-click & print blocked</li>
                 <li>Submit-Once enforced in Firebase RTDB</li>
@@ -762,7 +771,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             <div>
               <h2>My Exam Hub</h2>
               <p className="muted">
-                Signed in as <strong>{user.displayName || user.email}</strong> ·{' '}
+                Signed in as <strong>{user.displayName || user.email}</strong> -{' '}
                 <code>{user.email}</code>
               </p>
             </div>
@@ -790,12 +799,12 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           {resultsLoading ? (
             <div className="empty-state">
               <Sparkles size={22} />
-              <p>Loading your results…</p>
+              <p>Loading your results...</p>
             </div>
           ) : myResults.length === 0 ? (
             <div className="empty-state">
               <CheckCircle2 size={22} />
-              <p className="muted">No results yet — take your first exam.</p>
+              <p className="muted">No results yet - take your first exam.</p>
             </div>
           ) : (
             <div className="table-wrap">
@@ -957,8 +966,8 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                 >
                   {activeQuizzes.map((q) => (
                     <option key={q.id} value={q.id}>
-                      [{q.subject}] {q.title} — {q.questions.length} Qs •{' '}
-                      {q.totalMarks} Marks • {q.timerMinutes}m{' '}
+                      [{q.subject}] {q.title} - {q.questions.length} Qs -
+                      {q.totalMarks} Marks - {q.timerMinutes}m{' '}
                       {q.timerSeconds > 0 ? `${q.timerSeconds}s` : ''}
                     </option>
                   ))}

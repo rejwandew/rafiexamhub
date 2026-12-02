@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ShieldExam â€” Anti-Theft Proctored Quiz Platform</title>
+    <title>ShieldExam - Anti-Theft Proctored Quiz Platform</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -605,6 +605,8 @@
       .question-nav-footer {
         display: flex;
         justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.5rem;
         margin-top: 1.6rem;
         padding-top: 1.2rem;
         border-top: 1px solid var(--border);
@@ -660,34 +662,7 @@
         color: #fcd34d;
       }
 
-      /* Watermark & Privacy Shield */
-      .watermark-overlay {
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-        z-index: 20;
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        grid-template-rows: repeat(6, 1fr);
-        opacity: 0.09;
-        overflow: hidden;
-      }
-      .watermark-cell {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        transform: rotate(-24deg);
-        font-size: 0.78rem;
-        font-weight: 700;
-        color: #e2e8f0;
-        text-align: center;
-        white-space: nowrap;
-      }
-      .watermark-cell small {
-        font-size: 0.62rem;
-        letter-spacing: 0.12em;
-      }
+      /* Privacy Shield */
       .privacy-shield {
         position: fixed;
         inset: 0;
@@ -1280,6 +1255,8 @@
         parseErrors: [],
         publishBusy: false,
         publishMsg: null,
+        quizTextCleanupBusy: false,
+        quizTextCleanupMsg: null,
         bulkMarks: 2,
         selectedResultsQuizId: '',
         adminSearchQuery: '',
@@ -1305,6 +1282,53 @@
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;')
           .replace(/'/g, '&#39;');
+      }
+
+      function removeNonEnglishCharacters(value) {
+        return String(value ?? '').replace(/[^\x00-\x7F]/g, '').trim();
+      }
+
+      function sanitizeQuizTextFields(quiz) {
+        return {
+          ...quiz,
+          title: removeNonEnglishCharacters(quiz.title),
+          subject: removeNonEnglishCharacters(quiz.subject),
+          questions: Array.isArray(quiz.questions)
+            ? quiz.questions.map((question) => {
+                if (!question || typeof question !== 'object' || Array.isArray(question)) return question;
+                return {
+                  ...question,
+                  question: removeNonEnglishCharacters(question.question),
+                  options: Array.isArray(question.options)
+                    ? question.options.map(removeNonEnglishCharacters)
+                    : [],
+                  ...(typeof question.explanation === 'string'
+                    ? { explanation: removeNonEnglishCharacters(question.explanation) }
+                    : {}),
+                };
+              })
+            : [],
+        };
+      }
+
+      function sanitizeSubmissionText(submission) {
+        return {
+          ...submission,
+          quizTitle: removeNonEnglishCharacters(submission.quizTitle),
+          subject: removeNonEnglishCharacters(submission.subject),
+          reviewQuestions: Array.isArray(submission.reviewQuestions)
+            ? submission.reviewQuestions.map((question) => ({
+                ...question,
+                question: removeNonEnglishCharacters(question.question),
+                options: Array.isArray(question.options)
+                  ? question.options.map(removeNonEnglishCharacters)
+                  : [],
+                ...(typeof question.explanation === 'string'
+                  ? { explanation: removeNonEnglishCharacters(question.explanation) }
+                  : {}),
+              }))
+            : submission.reviewQuestions,
+        };
       }
 
       function sanitizeStudentKey(studentId) {
@@ -1361,8 +1385,14 @@
           return { errors: ['Root JSON must be an object with quiz metadata and a "questions" array.'] };
         }
 
-        const title = typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim() : 'Untitled Examination';
-        const subject = typeof parsed.subject === 'string' && parsed.subject.trim() ? parsed.subject.trim() : 'General';
+        const title =
+          typeof parsed.title === 'string' && parsed.title.trim()
+            ? removeNonEnglishCharacters(parsed.title) || 'Untitled Examination'
+            : 'Untitled Examination';
+        const subject =
+          typeof parsed.subject === 'string' && parsed.subject.trim()
+            ? removeNonEnglishCharacters(parsed.subject) || 'General'
+            : 'General';
         const rawMinutes =
           typeof parsed.timerMinutes === 'number'
             ? parsed.timerMinutes
@@ -1395,14 +1425,15 @@
             errors.push(`${label}: must be an object.`);
             return;
           }
-          const prompt =
+          const prompt = removeNonEnglishCharacters(
             typeof q.question === 'string'
               ? q.question.trim()
               : typeof q.text === 'string'
                 ? q.text.trim()
                 : typeof q.prompt === 'string'
                   ? q.prompt.trim()
-                  : '';
+                  : ''
+          );
           if (!prompt) errors.push(`${label}: missing "question" text.`);
 
           const rawOpts = Array.isArray(q.options) ? q.options : Array.isArray(q.choices) ? q.choices : null;
@@ -1410,16 +1441,18 @@
             errors.push(`${label}: "options" must have at least 2 choices.`);
             return;
           }
-          const options = rawOpts.map((o) => String(o).trim());
+          const options = rawOpts.map(removeNonEnglishCharacters);
           if (options.some((o) => !o)) errors.push(`${label}: options cannot contain empty strings.`);
 
           let correctIndex = -1;
           if (typeof q.correctIndex === 'number' && Number.isInteger(q.correctIndex)) correctIndex = q.correctIndex;
           else if (typeof q.correctAnswer === 'number' && Number.isInteger(q.correctAnswer)) correctIndex = q.correctAnswer;
           else if (typeof q.correctAnswer === 'string') {
-            correctIndex = options.findIndex((o) => o.toLowerCase() === q.correctAnswer.trim().toLowerCase());
+            const correctAnswer = removeNonEnglishCharacters(q.correctAnswer).toLowerCase();
+            correctIndex = options.findIndex((o) => o.toLowerCase() === correctAnswer);
           } else if (typeof q.answer === 'string') {
-            correctIndex = options.findIndex((o) => o.toLowerCase() === q.answer.trim().toLowerCase());
+            const answer = removeNonEnglishCharacters(q.answer).toLowerCase();
+            correctIndex = options.findIndex((o) => o.toLowerCase() === answer);
           }
           if (correctIndex < 0 || correctIndex >= options.length) {
             errors.push(`${label}: "correctIndex" must be 0..${options.length - 1}.`);
@@ -1611,7 +1644,7 @@
             return;
           }
           if (examSession.armedFullscreen && !examSession.hasSubmitted) {
-            activateShield('Fullscreen exited â€” submitting exam...', 0);
+            activateShield('Fullscreen exited - submitting exam...', 0);
             triggerAutoSubmit(
               'fullscreen_exit',
               'fullscreen_exit',
@@ -1622,7 +1655,7 @@
 
         const onVisibilityChange = () => {
           if (document.hidden && !examSession.hasSubmitted) {
-            activateShield('Tab / window hidden â€” protected content obscured', 0);
+            activateShield('Tab / window hidden - protected content obscured', 0);
             if (quiz.strictWindowSwitch !== false) {
               triggerAutoSubmit(
                 'window_switch',
@@ -1638,7 +1671,7 @@
 
         const onWindowBlur = () => {
           if (Date.now() < examSession.graceUntil || examSession.hasSubmitted) return;
-          activateShield('Window focus lost â€” protected content obscured', 2500);
+          activateShield('Window focus lost - protected content obscured', 2500);
           if (quiz.strictWindowSwitch !== false) {
             triggerAutoSubmit(
               'window_switch',
@@ -1669,9 +1702,9 @@
             e.preventDefault();
             e.stopPropagation();
             if (navigator.clipboard?.writeText) {
-              navigator.clipboard.writeText('Protected Examination â€” Screenshots Prohibited').catch(() => {});
+              navigator.clipboard.writeText('Protected Examination - Screenshots Prohibited').catch(() => {});
             }
-            activateShield('Screenshot attempt detected â€” screen obscured', 3000);
+            activateShield('Screenshot attempt detected - screen obscured', 3000);
             if (quiz.strictScreenshotBlock !== false) {
               triggerAutoSubmit(
                 'screenshot_attempt',
@@ -1843,13 +1876,6 @@
         const q = state.examQuestions[state.currentIndex];
         const answeredCount = Object.keys(state.answers).length;
         const isLow = state.remainingSeconds <= 60;
-        const stamp = escapeHtml(`${state.studentName} â€¢ ${state.studentId} â€¢ ${quiz.id}`);
-
-        const watermarkHtml = Array.from({ length: 18 })
-          .map(
-            () => `<div class="watermark-cell"><span>${stamp}</span><small>PROCTORED â€¢ DO NOT CAPTURE</small></div>`
-          )
-          .join('');
 
         const shieldHtml = state.privacyShieldReason
           ? `<div class="privacy-shield">
@@ -1886,14 +1912,13 @@
           .join('');
 
         root.innerHTML = `
-          <div class="watermark-overlay" aria-hidden="true">${watermarkHtml}</div>
           ${shieldHtml}
           <header class="exam-topbar">
             <div class="exam-topbar-left">
               <span class="subject-tag">${escapeHtml(quiz.subject)}</span>
               <div>
                 <h1>${escapeHtml(quiz.title)}</h1>
-                <p class="muted-light">${escapeHtml(state.studentName)} (${escapeHtml(state.studentId)}) â€¢ Anti-Theft Lock Active</p>
+                <p class="muted-light">Anti-Theft Lock Active</p>
               </div>
             </div>
             <div class="exam-topbar-right">
@@ -1920,6 +1945,11 @@
                      <div class="question-nav-footer">
                        <button type="button" class="btn btn-ghost" id="prevQBtn" ${state.currentIndex === 0 ? 'disabled' : ''}>Previous</button>
                        ${
+                         Number.isInteger(state.answers[q.id])
+                           ? '<button type="button" class="btn btn-ghost" id="clearAnswerBtn">Clear answer</button>'
+                           : ''
+                       }
+                       ${
                          state.currentIndex < state.examQuestions.length - 1
                            ? `<button type="button" class="btn btn-secondary" id="nextQBtn">Next</button>`
                            : `<button type="button" class="btn btn-primary" id="finishExamBtn" ${state.submitting ? 'disabled' : ''}>Finish & Submit Once</button>`
@@ -1937,7 +1967,7 @@
               <div class="proctor-rules">
                 <h4>Active Protection</h4>
                 <ul>
-                  <li>Fullscreen locked â€” exiting auto-submits</li>
+                  <li>Fullscreen locked - exiting auto-submits</li>
                   <li>Window/tab switching auto-submits</li>
                   <li>Screenshots, copy, right-click & print blocked</li>
                   <li>Submit-Once enforced in Firebase RTDB</li>
@@ -1965,6 +1995,11 @@
 
         root.querySelector('#prevQBtn')?.addEventListener('click', () => {
           state.currentIndex = Math.max(0, state.currentIndex - 1);
+          renderActiveExam();
+        });
+        root.querySelector('#clearAnswerBtn')?.addEventListener('click', () => {
+          if (examSession.hasSubmitted || !q) return;
+          delete state.answers[q.id];
           renderActiveExam();
         });
         root.querySelector('#nextQBtn')?.addEventListener('click', () => {
@@ -2024,7 +2059,7 @@
                 const optionState = isAnswer ? 'correct' : isSelected ? 'incorrect' : '';
                 const label = isAnswer
                   ? isSelected
-                    ? 'Your answer · Correct'
+                    ? 'Your answer - Correct'
                     : 'Correct answer'
                   : isSelected
                     ? 'Your answer'
@@ -2032,7 +2067,7 @@
                 return `
                   <div class="review-option ${optionState}">
                     <span class="option-letter">${String.fromCharCode(65 + optionIndex)}</span>
-                    <span class="option-text">${escapeHtml(option)}</span>
+                    <span class="option-text">${escapeHtml(removeNonEnglishCharacters(option))}</span>
                     ${label ? `<span class="review-option-label">${label}</span>` : ''}
                   </div>`;
               })
@@ -2040,7 +2075,7 @@
             return `
               <article class="review-question-card ${status}">
                 <div class="review-question-header">
-                  <strong>Question ${index + 1}: ${escapeHtml(question.question)}</strong>
+                  <strong>Question ${index + 1}: ${escapeHtml(removeNonEnglishCharacters(question.question))}</strong>
                   <span class="pill pill-${status === 'correct' ? 'success' : status === 'incorrect' ? 'danger' : 'warn'}">
                     ${status === 'unanswered' ? 'Unanswered' : status === 'correct' ? 'Correct' : 'Incorrect'}
                   </span>
@@ -2077,7 +2112,9 @@
           const mine = [];
           for (const quizId of Object.keys(val)) {
             for (const sub of Object.values(val[quizId] || {})) {
-              if (sub && sub.quizId && String(sub.studentEmail || sub.studentId || '').toLowerCase() === email) mine.push(sub);
+              if (sub && sub.quizId && String(sub.studentEmail || sub.studentId || '').toLowerCase() === email) {
+                mine.push(sanitizeSubmissionText(sub));
+              }
             }
           }
           state.studentHubResults = mine.sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
@@ -2109,14 +2146,14 @@
               <div class="card-head">
                 <div>
                   <h2>My Exam Hub</h2>
-                  <p class="muted">Signed in as <strong>${escapeHtml(state.studentName)}</strong> Â· <code>${escapeHtml(state.studentEmail)}</code></p>
+                  <p class="muted">Signed in as <strong>${escapeHtml(state.studentName)}</strong> - <code>${escapeHtml(state.studentEmail)}</code></p>
                 </div>
-                <button type="button" class="btn btn-primary btn-sm" id="hubTakeExamBtn">Take an Exam â†’</button>
+                <button type="button" class="btn btn-primary btn-sm" id="hubTakeExamBtn">Take an Exam -&gt;</button>
               </div>
               <h3>My Results</h3>
               ${
                 results.length === 0
-                  ? `<div class="empty-state"><p class="muted">No results yet â€” take your first exam.</p></div>`
+                  ? `<div class="empty-state"><p class="muted">No results yet - take your first exam.</p></div>`
                   : `<div class="table-wrap"><table class="results-table">
                       <thead><tr><th>Exam</th><th>Score</th><th>%</th><th>Time</th><th>Trigger</th><th>Violations</th><th>Submitted</th><th>Review</th></tr></thead>
                       <tbody>${rows}</tbody>
@@ -2163,7 +2200,7 @@
                      ${r.violations
                        .map(
                          (v) =>
-                           `<li><span class="mono">${new Date(v.timestamp).toLocaleTimeString()}</span> â€” <strong>${escapeHtml(v.type)}</strong>: ${escapeHtml(v.message)}</li>`
+                           `<li><span class="mono">${new Date(v.timestamp).toLocaleTimeString()}</span> - <strong>${escapeHtml(v.type)}</strong>: ${escapeHtml(v.message)}</li>`
                        )
                        .join('')}
                    </ul>
@@ -2174,7 +2211,7 @@
             <div class="portal-shell">
               <div class="card receipt-card">
                 <div class="receipt-header">
-                  <div class="receipt-icon">âœ“</div>
+                  <div class="receipt-icon">OK</div>
                   <div>
                     <span class="pill pill-${badge.tone}">${escapeHtml(badge.label)}</span>
                     <h2>Exam Submission Locked</h2>
@@ -2190,7 +2227,7 @@
                 ${renderAnswerReview(r)}
                 <div class="receipt-meta-grid">
                   <div><span class="muted">Student</span><p>${escapeHtml(r.studentName)} (<code>${escapeHtml(r.studentId)}</code>)</p></div>
-                  <div><span class="muted">Subject & Exam</span><p>${escapeHtml(r.subject)} â€” ${escapeHtml(r.quizTitle)}</p></div>
+                  <div><span class="muted">Subject & Exam</span><p>${escapeHtml(r.subject)} - ${escapeHtml(r.quizTitle)}</p></div>
                   <div><span class="muted">Submitted At</span><p>${new Date(r.submittedAt).toLocaleString()}</p></div>
                   <div><span class="muted">Security Violations</span><p>${r.violations?.length || 0} event(s)</p></div>
                 </div>
@@ -2224,7 +2261,7 @@
             .map(
               (q) =>
                 `<option value="${escapeHtml(q.id)}" ${q.id === selectedQuiz?.id ? 'selected' : ''}>
-                  [${escapeHtml(q.subject)}] ${escapeHtml(q.title)} â€” ${q.questions.length} Qs â€¢ ${q.totalMarks} Marks â€¢ ${q.timerMinutes}m ${q.timerSeconds > 0 ? `${q.timerSeconds}s` : ''}
+                  [${escapeHtml(q.subject)}] ${escapeHtml(q.title)} - ${q.questions.length} Qs - ${q.totalMarks} Marks - ${q.timerMinutes}m ${q.timerSeconds > 0 ? `${q.timerSeconds}s` : ''}
                 </option>`
             )
             .join('');
@@ -2275,28 +2312,28 @@
                 <p class="muted">Read the security policy carefully before entering fullscreen mode.</p>
                 <div class="rules-list">
                   <div class="rule-item">
-                    <span class="rule-icon">â›¶</span>
+                    <span class="rule-icon">FS</span>
                     <div>
                       <strong>Mandatory Fullscreen Lock</strong>
                       <p>Exam questions open in fullscreen. Pressing <code>Esc</code> or exiting fullscreen immediately submits your current answers.</p>
                     </div>
                   </div>
                   <div class="rule-item">
-                    <span class="rule-icon">âš </span>
+                    <span class="rule-icon">!</span>
                     <div>
                       <strong>No Window or Tab Switching</strong>
                       <p>Switching tabs, Alt-Tabbing, or minimizing the browser window blacks out the screen and triggers automatic submission.</p>
                     </div>
                   </div>
                   <div class="rule-item">
-                    <span class="rule-icon">ðŸ›¡</span>
+                    <span class="rule-icon">!</span>
                     <div>
                       <strong>No Screenshots or Copying</strong>
                       <p>PrintScreen, snipping shortcuts, DevTools, right-click, copy/paste, and printing are blocked, with a live student watermark overlay.</p>
                     </div>
                   </div>
                   <div class="rule-item">
-                    <span class="rule-icon">ðŸ”’</span>
+                    <span class="rule-icon">!</span>
                     <div>
                       <strong>Submit-Once Enforcement</strong>
                       <p>Each Student ID is locked atomically in Google Firebase Realtime Database and can submit only once per exam.</p>
@@ -2431,7 +2468,7 @@
                     <label>Marks:
                       <input type="number" min="0.5" step="0.5" value="${q.marks}" data-q-marks="${idx}" />
                     </label>
-                    <button type="button" class="icon-btn" data-q-remove="${idx}" title="Remove question">âœ•</button>
+                    <button type="button" class="icon-btn" data-q-remove="${idx}" title="Remove question">X</button>
                   </div>
                 </div>
                 <input type="text" class="qe-prompt-input" value="${escapeHtml(q.question)}" data-q-prompt="${idx}" />
@@ -2506,7 +2543,7 @@
                     <h3>2. Configure Subject, Timer & Question Marks</h3>
                     <p class="muted">Customize every setting from your JSON before publishing to Firebase.</p>
                   </div>
-                  <span class="pill pill-marks" id="totalMarksBadge">Total: ${totalMarks} Marks â€¢ ${state.draft.questions.length} Qs</span>
+                  <span class="pill pill-marks" id="totalMarksBadge">Total: ${totalMarks} Marks - ${state.draft.questions.length} Qs</span>
                 </div>
                 <div class="field-row">
                   <label class="field"><span>Subject *</span><input type="text" id="draftSubjectInput" value="${escapeHtml(state.draft.subject)}" /></label>
@@ -2559,7 +2596,7 @@
                              <span class="pill ${q.isActive ? 'pill-success' : 'pill-warn'}">${q.isActive ? 'Active' : 'Inactive'}</span>
                            </div>
                            <h4>${escapeHtml(q.title)}</h4>
-                           <p class="muted">${q.questions.length} Questions â€¢ ${q.totalMarks} Total Marks â€¢ Timer: ${q.timerMinutes}m ${q.timerSeconds}s â€¢ ID: <code>${escapeHtml(q.id)}</code></p>
+                           <p class="muted">${q.questions.length} Questions - ${q.totalMarks} Total Marks - Timer: ${q.timerMinutes}m ${q.timerSeconds}s - ID: <code>${escapeHtml(q.id)}</code></p>
                          </div>
                          <div class="row-actions">
                            <button type="button" class="btn btn-ghost btn-sm" data-toggle-quiz="${escapeHtml(q.id)}">${q.isActive ? 'Deactivate' : 'Activate'}</button>
@@ -2571,7 +2608,24 @@
                      )
                      .join('')}
                  </div>`;
-          tabBody = `<section class="card"><h3>Published Examinations in Firebase Realtime Database</h3>${listHtml}</section>`;
+          tabBody = `
+            <section class="card">
+              <div class="card-head">
+                <div>
+                  <h3>Published Examinations in Firebase Realtime Database</h3>
+                  <p class="muted">Remove non-ASCII characters from all published quiz text. Bengali-only fields may become blank.</p>
+                </div>
+                <button type="button" class="btn btn-danger btn-sm" id="cleanQuizTextBtn" ${state.quizTextCleanupBusy || state.quizzes.length === 0 ? 'disabled' : ''}>
+                  ${state.quizTextCleanupBusy ? 'Cleaning quiz text...' : 'Clean all quiz text'}
+                </button>
+              </div>
+              ${
+                state.quizTextCleanupMsg
+                  ? `<div class="alert ${state.quizTextCleanupMsg.type === 'success' ? 'alert-success' : 'alert-danger'}" style="margin-bottom:1rem;"><span>${escapeHtml(state.quizTextCleanupMsg.text)}</span></div>`
+                  : ''
+              }
+              ${listHtml}
+            </section>`;
         } else if (state.adminTab === 'results') {
           if (!state.selectedResultsQuizId && state.quizzes.length > 0) {
             state.selectedResultsQuizId = state.quizzes[0].id;
@@ -2616,7 +2670,7 @@
               <h3>Find a Student's Results</h3>
               <p class="muted">Search across ALL exams by student name, email, or student ID.</p>
               <form id="adminSearchForm" class="row-actions" style="margin-top:0.75rem;">
-                <input type="search" id="adminSearchInput" style="flex:1;" placeholder="Search by name, email address, or student ID…" value="${escapeHtml(state.adminSearchQuery || '')}" />
+                <input type="search" id="adminSearchInput" style="flex:1;" placeholder="Search by name, email address, or student ID..." value="${escapeHtml(state.adminSearchQuery || '')}" />
                 <button type="submit" class="btn btn-primary btn-sm">Search Results</button>
               </form>
               ${adminSearchResultsHtml()}
@@ -2637,6 +2691,52 @@ container.innerHTML = `
         `;
 
 const jsonTextarea = container.querySelector('#rawJsonTextarea');
+container.querySelector('#cleanQuizTextBtn')?.addEventListener('click', async () => {
+  if (state.quizTextCleanupBusy || !state.isAdmin) return;
+  const confirmed = window.confirm(
+    'This permanently removes all non-ASCII characters from every published quiz title, subject, question, option, and explanation. Bengali-only fields may become blank. Continue?'
+  );
+  if (!confirmed) return;
+
+  state.quizTextCleanupBusy = true;
+  state.quizTextCleanupMsg = null;
+  render();
+  try {
+    const snapshot = await get(ref(db, 'quizzes'));
+    const quizzes = snapshot.val() || {};
+    const updates = {};
+    let changedCount = 0;
+    for (const [quizId, quiz] of Object.entries(quizzes)) {
+      if (!quiz || typeof quiz !== 'object' || Array.isArray(quiz)) continue;
+      const cleaned = sanitizeQuizTextFields(quiz);
+      if (JSON.stringify(cleaned) === JSON.stringify(quiz)) continue;
+      updates[`quizzes/${quizId}`] = cleaned;
+      changedCount += 1;
+    }
+
+    if (changedCount > 0) {
+      await update(ref(db), updates);
+    }
+    state.quizTextCleanupMsg = {
+      type: 'success',
+      text:
+        changedCount > 0
+          ? `Removed non-ASCII characters from ${changedCount} published quiz(es).`
+          : 'All published quiz text is already ASCII-only.',
+    };
+  } catch (error) {
+    state.quizTextCleanupMsg = {
+      type: 'error',
+      text:
+        error instanceof Error
+          ? error.message
+          : 'Failed to clean published quiz text in Firebase.',
+    };
+  } finally {
+    state.quizTextCleanupBusy = false;
+    render();
+  }
+});
 const renderJsonValidation = () => {
   const validationBox = container.querySelector('#jsonValidationBox');
   if (!validationBox) return;
@@ -2898,9 +2998,9 @@ async function signInWithGoogle() {
   } catch (err) {
     state.authError =
       err.code === 'auth/operation-not-allowed'
-        ? 'Google Sign-In is not enabled yet in Firebase Console (Authentication → Sign-in method → Google).'
+        ? 'Google Sign-In is not enabled yet in Firebase Console (Authentication > Sign-in method > Google).'
         : err.code === 'auth/unauthorized-domain'
-          ? `This domain (${window.location.hostname}) is not authorized in Firebase Authentication → Settings → Authorized domains.`
+          ? `This domain (${window.location.hostname}) is not authorized in Firebase Authentication > Settings > Authorized domains.`
           : err.message || 'Google Sign-In failed.';
     render();
   }
@@ -2923,7 +3023,7 @@ function renderAuthHeader() {
     slot.innerHTML = `
             <div class="user-chip">
               ${photo}
-              <span>${escapeHtml(state.authUser.displayName || state.authUser.email || 'Google User')}${state.isAdmin ? ' · Admin' : ''}</span>
+              <span>${escapeHtml(state.authUser.displayName || state.authUser.email || 'Google User')}${state.isAdmin ? ' - Admin' : ''}</span>
               <button type="button" class="btn btn-ghost btn-sm" id="headerSignOutBtn">Sign out</button>
             </div>
           `;
@@ -2939,7 +3039,7 @@ function renderAuthHeader() {
         main.innerHTML = `
           <div class="portal-shell" style="max-width:520px;">
             <div class="card" style="text-align:center;padding:2.5rem 2rem;">
-              <div class="brand-badge" style="margin:0 auto 1rem;">🛡️</div>
+              <div class="brand-badge" style="margin:0 auto 1rem;">S</div>
               <h2>Sign in Required</h2>
               <p class="muted">Google sign-in is mandatory for everyone. Students get their exam hub; the admin email gets the Teacher Studio.</p>
               ${state.authError ? `<div class="alert alert-danger"><span>${escapeHtml(state.authError)}</span></div>` : ''}
@@ -2957,7 +3057,7 @@ function renderAuthHeader() {
         const main = document.getElementById('mainContent');
         // Mandatory Google authentication gate for ALL users
         if (state.authLoading) {
-          main.innerHTML = '<div class="portal-shell"><p class="muted">Checking your session…</p></div>';
+          main.innerHTML = '<div class="portal-shell"><p class="muted">Checking your session...</p></div>';
           return;
         }
         if (!state.authUser) {
@@ -3085,6 +3185,7 @@ onValue(
     state.quizzes = val
       ? Object.values(val)
         .filter((q) => q && Array.isArray(q.questions))
+        .map(sanitizeQuizTextFields)
         .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0))
       : [];
     state.loadingQuizzes = false;
