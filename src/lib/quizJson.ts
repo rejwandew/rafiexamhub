@@ -12,22 +12,34 @@ export interface ParsedQuizDraft {
   questions: QuizQuestion[];
 }
 
-export function removeNonEnglishCharacters(value: string): string {
-  return value.replace(/[^\x00-\x7F]/g, '').trim();
+const allowedEnglishOrBanglaLetter = /^(?:[A-Za-z]|\p{Script=Bengali})$/u;
+const textLettersAndMarks = /[\p{L}\p{M}]/gu;
+const inheritedMark = /\p{Script=Inherited}/u;
+
+export function keepEnglishAndBanglaText(value: string): string {
+  return value
+    .replace(
+      textLettersAndMarks,
+      (character) =>
+        allowedEnglishOrBanglaLetter.test(character) || inheritedMark.test(character)
+          ? character
+          : ''
+    )
+    .trim();
 }
 
 export function sanitizeQuizTextFields(quiz: QuizDefinition): QuizDefinition {
   return {
     ...quiz,
-    title: removeNonEnglishCharacters(quiz.title),
-    subject: removeNonEnglishCharacters(quiz.subject),
+    title: keepEnglishAndBanglaText(quiz.title),
+    subject: keepEnglishAndBanglaText(quiz.subject),
     questions: quiz.questions.map((question) => ({
       ...question,
-      question: removeNonEnglishCharacters(question.question),
-      options: question.options.map(removeNonEnglishCharacters),
+      question: keepEnglishAndBanglaText(question.question),
+      options: question.options.map(keepEnglishAndBanglaText),
       explanation:
         typeof question.explanation === 'string'
-          ? removeNonEnglishCharacters(question.explanation)
+          ? keepEnglishAndBanglaText(question.explanation)
           : undefined,
     })),
   };
@@ -93,13 +105,13 @@ export function parseQuizJson(rawText: string): {
 
   const obj = parsed as Record<string, unknown>;
 
-  const title = removeNonEnglishCharacters(
+  const title = keepEnglishAndBanglaText(
     typeof obj.title === 'string' && obj.title.trim()
       ? obj.title.trim()
       : 'Untitled Examination'
   ) || 'Untitled Examination';
 
-  const subject = removeNonEnglishCharacters(
+  const subject = keepEnglishAndBanglaText(
     typeof obj.subject === 'string' && obj.subject.trim()
       ? obj.subject.trim()
       : 'General'
@@ -146,7 +158,7 @@ export function parseQuizJson(rawText: string): {
     }
 
     const q = item as Record<string, unknown>;
-    const prompt = removeNonEnglishCharacters(
+    const prompt = keepEnglishAndBanglaText(
       typeof q.question === 'string'
         ? q.question.trim()
         : typeof q.text === 'string'
@@ -171,7 +183,7 @@ export function parseQuizJson(rawText: string): {
       return;
     }
 
-    const options = rawOptions.map((opt) => removeNonEnglishCharacters(String(opt)));
+    const options = rawOptions.map((opt) => keepEnglishAndBanglaText(String(opt)));
     if (options.some((opt) => !opt)) {
       errors.push(`${label}: options cannot contain empty strings.`);
     }
@@ -182,12 +194,12 @@ export function parseQuizJson(rawText: string): {
     } else if (typeof q.correctAnswer === 'number' && Number.isInteger(q.correctAnswer)) {
       correctIndex = q.correctAnswer;
     } else if (typeof q.correctAnswer === 'string') {
-      const correctAnswer = removeNonEnglishCharacters(q.correctAnswer).toLowerCase();
+      const correctAnswer = keepEnglishAndBanglaText(q.correctAnswer).toLowerCase();
       correctIndex = options.findIndex(
         (opt) => opt.toLowerCase() === correctAnswer
       );
     } else if (typeof q.answer === 'string') {
-      const answer = removeNonEnglishCharacters(q.answer).toLowerCase();
+      const answer = keepEnglishAndBanglaText(q.answer).toLowerCase();
       correctIndex = options.findIndex(
         (opt) => opt.toLowerCase() === answer
       );
@@ -223,7 +235,7 @@ export function parseQuizJson(rawText: string): {
       marks: Number.isFinite(rawMarks) && rawMarks > 0 ? Number(rawMarks) : 1,
       explanation:
         typeof q.explanation === 'string'
-          ? removeNonEnglishCharacters(q.explanation)
+          ? keepEnglishAndBanglaText(q.explanation)
           : undefined,
     });
   });

@@ -1591,26 +1591,38 @@
           .replace(/'/g, '&#39;');
       }
 
-      function removeNonEnglishCharacters(value) {
-        return String(value ?? '').replace(/[^\x00-\x7F]/g, '').trim();
+      const allowedEnglishOrBanglaLetter = /^(?:[A-Za-z]|\p{Script=Bengali})$/u;
+      const textLettersAndMarks = /[\p{L}\p{M}]/gu;
+      const inheritedMark = /\p{Script=Inherited}/u;
+
+      function keepEnglishAndBanglaText(value) {
+        return String(value ?? '')
+          .replace(
+            textLettersAndMarks,
+            (character) =>
+              allowedEnglishOrBanglaLetter.test(character) || inheritedMark.test(character)
+                ? character
+                : ''
+          )
+          .trim();
       }
 
       function sanitizeQuizTextFields(quiz) {
         return {
           ...quiz,
-          title: removeNonEnglishCharacters(quiz.title),
-          subject: removeNonEnglishCharacters(quiz.subject),
+          title: keepEnglishAndBanglaText(quiz.title),
+          subject: keepEnglishAndBanglaText(quiz.subject),
           questions: Array.isArray(quiz.questions)
             ? quiz.questions.map((question) => {
                 if (!question || typeof question !== 'object' || Array.isArray(question)) return question;
                 return {
                   ...question,
-                  question: removeNonEnglishCharacters(question.question),
+                  question: keepEnglishAndBanglaText(question.question),
                   options: Array.isArray(question.options)
-                    ? question.options.map(removeNonEnglishCharacters)
+                    ? question.options.map(keepEnglishAndBanglaText)
                     : [],
                   ...(typeof question.explanation === 'string'
-                    ? { explanation: removeNonEnglishCharacters(question.explanation) }
+                    ? { explanation: keepEnglishAndBanglaText(question.explanation) }
                     : {}),
                 };
               })
@@ -1621,17 +1633,17 @@
       function sanitizeSubmissionText(submission) {
         return {
           ...submission,
-          quizTitle: removeNonEnglishCharacters(submission.quizTitle),
-          subject: removeNonEnglishCharacters(submission.subject),
+          quizTitle: keepEnglishAndBanglaText(submission.quizTitle),
+          subject: keepEnglishAndBanglaText(submission.subject),
           reviewQuestions: Array.isArray(submission.reviewQuestions)
             ? submission.reviewQuestions.map((question) => ({
                 ...question,
-                question: removeNonEnglishCharacters(question.question),
+                question: keepEnglishAndBanglaText(question.question),
                 options: Array.isArray(question.options)
-                  ? question.options.map(removeNonEnglishCharacters)
+                  ? question.options.map(keepEnglishAndBanglaText)
                   : [],
                 ...(typeof question.explanation === 'string'
-                  ? { explanation: removeNonEnglishCharacters(question.explanation) }
+                  ? { explanation: keepEnglishAndBanglaText(question.explanation) }
                   : {}),
               }))
             : submission.reviewQuestions,
@@ -1694,11 +1706,11 @@
 
         const title =
           typeof parsed.title === 'string' && parsed.title.trim()
-            ? removeNonEnglishCharacters(parsed.title) || 'Untitled Examination'
+            ? keepEnglishAndBanglaText(parsed.title) || 'Untitled Examination'
             : 'Untitled Examination';
         const subject =
           typeof parsed.subject === 'string' && parsed.subject.trim()
-            ? removeNonEnglishCharacters(parsed.subject) || 'General'
+            ? keepEnglishAndBanglaText(parsed.subject) || 'General'
             : 'General';
         const rawMinutes =
           typeof parsed.timerMinutes === 'number'
@@ -1732,7 +1744,7 @@
             errors.push(`${label}: must be an object.`);
             return;
           }
-          const prompt = removeNonEnglishCharacters(
+          const prompt = keepEnglishAndBanglaText(
             typeof q.question === 'string'
               ? q.question.trim()
               : typeof q.text === 'string'
@@ -1748,17 +1760,17 @@
             errors.push(`${label}: "options" must have at least 2 choices.`);
             return;
           }
-          const options = rawOpts.map(removeNonEnglishCharacters);
+          const options = rawOpts.map(keepEnglishAndBanglaText);
           if (options.some((o) => !o)) errors.push(`${label}: options cannot contain empty strings.`);
 
           let correctIndex = -1;
           if (typeof q.correctIndex === 'number' && Number.isInteger(q.correctIndex)) correctIndex = q.correctIndex;
           else if (typeof q.correctAnswer === 'number' && Number.isInteger(q.correctAnswer)) correctIndex = q.correctAnswer;
           else if (typeof q.correctAnswer === 'string') {
-            const correctAnswer = removeNonEnglishCharacters(q.correctAnswer).toLowerCase();
+            const correctAnswer = keepEnglishAndBanglaText(q.correctAnswer).toLowerCase();
             correctIndex = options.findIndex((o) => o.toLowerCase() === correctAnswer);
           } else if (typeof q.answer === 'string') {
-            const answer = removeNonEnglishCharacters(q.answer).toLowerCase();
+            const answer = keepEnglishAndBanglaText(q.answer).toLowerCase();
             correctIndex = options.findIndex((o) => o.toLowerCase() === answer);
           }
           if (correctIndex < 0 || correctIndex >= options.length) {
@@ -2374,7 +2386,7 @@
                 return `
                   <div class="review-option ${optionState}">
                     <span class="option-letter">${String.fromCharCode(65 + optionIndex)}</span>
-                    <span class="option-text">${escapeHtml(removeNonEnglishCharacters(option))}</span>
+                    <span class="option-text">${escapeHtml(keepEnglishAndBanglaText(option))}</span>
                     ${label ? `<span class="review-option-label">${label}</span>` : ''}
                   </div>`;
               })
@@ -2382,7 +2394,7 @@
             return `
               <article class="review-question-card ${status}">
                 <div class="review-question-header">
-                  <strong>Question ${index + 1}: ${escapeHtml(removeNonEnglishCharacters(question.question))}</strong>
+                  <strong>Question ${index + 1}: ${escapeHtml(keepEnglishAndBanglaText(question.question))}</strong>
                   <span class="pill pill-${status === 'correct' ? 'success' : status === 'incorrect' ? 'danger' : 'warn'}">
                     ${status === 'unanswered' ? 'Unanswered' : status === 'correct' ? 'Correct' : 'Incorrect'}
                   </span>
@@ -2920,10 +2932,10 @@
               <div class="card-head">
                 <div>
                   <h3>Published Examinations in Firebase Realtime Database</h3>
-                  <p class="muted">Remove non-ASCII characters from all published quiz text. Bengali-only fields may become blank.</p>
+                  <p class="muted">Keep quiz text in English and Bangla. Punctuation, numbers, symbols, and emoji are preserved.</p>
                 </div>
                 <button type="button" class="btn btn-danger btn-sm" id="cleanQuizTextBtn" ${state.quizTextCleanupBusy || state.quizzes.length === 0 ? 'disabled' : ''}>
-                  ${state.quizTextCleanupBusy ? 'Cleaning quiz text...' : 'Clean all quiz text'}
+                  ${state.quizTextCleanupBusy ? 'Cleaning quiz languages...' : 'Keep English and Bangla only'}
                 </button>
               </div>
               ${
@@ -3001,7 +3013,7 @@ const jsonTextarea = container.querySelector('#rawJsonTextarea');
 container.querySelector('#cleanQuizTextBtn')?.addEventListener('click', async () => {
   if (state.quizTextCleanupBusy || !state.isAdmin) return;
   const confirmed = window.confirm(
-    'This permanently removes all non-ASCII characters from every published quiz title, subject, question, option, and explanation. Bengali-only fields may become blank. Continue?'
+    'This removes letters from languages other than English and Bangla in every published quiz title, subject, question, option, and explanation. Punctuation, numbers, symbols, and emoji are preserved. Continue?'
   );
   if (!confirmed) return;
 
@@ -3028,8 +3040,8 @@ container.querySelector('#cleanQuizTextBtn')?.addEventListener('click', async ()
       type: 'success',
       text:
         changedCount > 0
-          ? `Removed non-ASCII characters from ${changedCount} published quiz(es).`
-          : 'All published quiz text is already ASCII-only.',
+          ? `Removed other-language letters from ${changedCount} published quiz(es).`
+          : 'All published quiz text already uses English and Bangla letters.',
     };
   } catch (error) {
     state.quizTextCleanupMsg = {

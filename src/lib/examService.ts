@@ -15,7 +15,7 @@ import type {
   StudentSubmission,
 } from '../types/quiz';
 import {
-  removeNonEnglishCharacters,
+  keepEnglishAndBanglaText,
   sanitizeQuizTextFields,
 } from './quizJson';
 
@@ -69,15 +69,15 @@ function clearLocalSubmittedReceipt(quizId: string, studentKey: string): void {
 function sanitizeSubmissionText(submission: StudentSubmission): StudentSubmission {
   return {
     ...submission,
-    quizTitle: removeNonEnglishCharacters(submission.quizTitle),
-    subject: removeNonEnglishCharacters(submission.subject),
+    quizTitle: keepEnglishAndBanglaText(submission.quizTitle),
+    subject: keepEnglishAndBanglaText(submission.subject),
     reviewQuestions: submission.reviewQuestions?.map((question) => ({
       ...question,
-      question: removeNonEnglishCharacters(question.question),
-      options: question.options.map(removeNonEnglishCharacters),
+      question: keepEnglishAndBanglaText(question.question),
+      options: question.options.map(keepEnglishAndBanglaText),
       explanation:
         typeof question.explanation === 'string'
-          ? removeNonEnglishCharacters(question.explanation)
+          ? keepEnglishAndBanglaText(question.explanation)
           : undefined,
     })),
   };
