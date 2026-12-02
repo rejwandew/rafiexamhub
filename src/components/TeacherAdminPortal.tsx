@@ -1,13 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
-  Database,
   Download,
   FileJson,
-  Lock,
   Plus,
-  RefreshCw,
   RotateCcw,
+  Search,
   ShieldCheck,
   Trash2,
   Upload,
@@ -16,13 +14,12 @@ import {
 } from 'lucide-react';
 import {
   deleteQuiz,
+  fetchAllSubmissions,
   publishQuiz,
   resetStudentAttempt,
   subscribeSubmissions,
-  testRealtimeConnection,
   toggleQuizActive,
 } from '../lib/examService';
-import { getDatabaseUrl, setCustomDatabaseUrl } from '../lib/firebase';
 import {
   buildQuizDefinition,
   downloadTemplateJson,
@@ -35,22 +32,17 @@ import type { QuizDefinition, StudentSubmission } from '../types/quiz';
 interface TeacherAdminPortalProps {
   quizzes: QuizDefinition[];
   dbError: string | null;
+  adminEmail: string;
+  onSignOut: () => void | Promise<void>;
 }
-
-const ADMIN_PASSCODE =
-  (import.meta.env.VITE_ADMIN_PASSCODE as string | undefined) || 'admin123';
 
 export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
   quizzes,
   dbError,
+  adminEmail,
+  onSignOut,
 }) => {
-  const [unlocked, setUnlocked] = useState<boolean>(() => {
-    return sessionStorage.getItem('shieldexam_admin_unlocked') === '1';
-  });
-  const [passInput, setPassInput] = useState('');
-  const [passError, setPassError] = useState<string | null>(null);
-
-  const [tab, setTab] = useState<'create' | 'manage' | 'results' | 'firebase'>('create');
+  const [tab, setTab] = useState<'create' | 'manage' | 'results' | 'search'>('create');
 
   // JSON Studio state
   const [rawJson, setRawJson] = useState<string>(() =>
@@ -81,13 +73,11 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
   const [selectedResultsQuizId, setSelectedResultsQuizId] = useState<string>('');
   const [submissions, setSubmissions] = useState<StudentSubmission[]>([]);
 
-  // Firebase settings state
-  const [rtdbUrlInput, setRtdbUrlInput] = useState<string>(getDatabaseUrl());
-  const [connStatus, setConnStatus] = useState<{
-    checking: boolean;
-    ok?: boolean;
-    message?: string;
-  }>({ checking: false });
+  // Cross-exam student result search state
+  const [allSubmissions, setAllSubmissions] = useState<StudentSubmission[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchDone, setSearchDone] = useState(false);
 
   useEffect(() => {
     if (!selectedResultsQuizId && quizzes.length > 0) {
@@ -96,27 +86,43 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
   }, [quizzes, selectedResultsQuizId]);
 
   useEffect(() => {
-    if (!unlocked || !selectedResultsQuizId) {
+    if (!selectedResultsQuizId) {
       setSubmissions([]);
       return;
     }
     const unsub = subscribeSubmissions(selectedResultsQuizId, setSubmissions);
     return () => unsub();
-  }, [unlocked, selectedResultsQuizId]);
+  }, [selectedResultsQuizId]);
 
   const totalDraftMarks = useMemo(
     () => draft.questions.reduce((sum, q) => sum + Number(q.marks || 0), 0),
     [draft.questions]
   );
 
-  const handleUnlock = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (passInput.trim() === ADMIN_PASSCODE) {
-      sessionStorage.setItem('shieldexam_admin_unlocked', '1');
-      setUnlocked(true);
-      setPassError(null);
-    } else {
-      setPassError('Incorrect teacher passcode.');
+  const runStudentSearch = async () => {
+    setSearchLoading(true);
+    setSearchDone(false);
+    try {
+      const all = await fetchAllSubmissions();
+      const q = searchQuery.trim().toLowerCase();
+      setSearchDone(true);
+      if (!q) {
+        setAllSubmissions([]);
+        return;
+      }
+      setAllSubmissions(
+        all.filter(
+          (s) =>
+            (s.studentName || '').toLowerCase().includes(q) ||
+            (s.studentEmail || '').toLowerCase().includes(q) ||
+            (s.studentId || '').toLowerCase().includes(q)
+        )
+      );
+    } catch {
+      setSearchDone(true);
+      setAllSubmissions([]);
+    } finally {
+      setSearchLoading(false);
     }
   };
 
@@ -297,61 +303,7 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const handleTestConnection = async () => {
-    setConnStatus({ checking: true });
-    const res = await testRealtimeConnection();
-    setConnStatus({
-      checking: false,
-      ok: res.ok,
-      message: res.ok
-        ? 'Connected to Firebase Realtime Database successfully!'
-        : res.error,
-    });
-  };
 
-  const handleSaveDatabaseUrl = () => {
-    setCustomDatabaseUrl(rtdbUrlInput);
-    window.location.reload();
-  };
-
-  if (!unlocked) {
-    return (
-      <div className="portal-shell">
-        <div className="card admin-lock-card">
-          <div className="receipt-icon">
-            <Lock size={28} />
-          </div>
-          <h2>Teacher / Admin Studio</h2>
-          <p className="muted">
-            Enter the instructor passcode to upload JSON quizzes, configure per-question
-            marks, timers, subjects, and monitor live proctored submissions.
-          </p>
-          <form onSubmit={handleUnlock} className="checkin-form">
-            <label className="field">
-              <span>Admin Passcode</span>
-              <input
-                type="password"
-                placeholder="Default: admin123"
-                value={passInput}
-                onChange={(e) => setPassInput(e.target.value)}
-                required
-              />
-            </label>
-            {passError && (
-              <div className="alert alert-danger">
-                <AlertTriangle size={16} />
-                <span>{passError}</span>
-              </div>
-            )}
-            <button type="submit" className="btn btn-primary">
-              <ShieldCheck size={17} />
-              Unlock Teacher Studio
-            </button>
-          </form>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="portal-shell">
@@ -382,11 +334,20 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
         </button>
         <button
           type="button"
-          className={`tab-btn ${tab === 'firebase' ? 'active' : ''}`}
-          onClick={() => setTab('firebase')}
+          className={`tab-btn ${tab === 'search' ? 'active' : ''}`}
+          onClick={() => setTab('search')}
         >
-          <Database size={16} />
-          Firebase RTDB
+          <Search size={16} />
+          Find Student Results
+        </button>
+      </div>
+
+      <div className="admin-user-bar">
+        <span className="muted">
+          Signed in as <strong>{adminEmail}</strong> Â· Admin
+        </span>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void onSignOut()}>
+          Sign out
         </button>
       </div>
 
@@ -479,7 +440,7 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
                 </p>
               </div>
               <span className="pill pill-marks">
-                Total: {totalDraftMarks} Marks • {draft.questions.length} Qs
+                Total: {totalDraftMarks} Marks â€¢ {draft.questions.length} Qs
               </span>
             </div>
 
@@ -756,8 +717,8 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
                     </div>
                     <h4>{q.title}</h4>
                     <p className="muted">
-                      {q.questions.length} Questions • {q.totalMarks} Total Marks •
-                      Timer: {q.timerMinutes}m {q.timerSeconds}s • ID:{' '}
+                      {q.questions.length} Questions â€¢ {q.totalMarks} Total Marks â€¢
+                      Timer: {q.timerMinutes}m {q.timerSeconds}s â€¢ ID:{' '}
                       <code>{q.id}</code>
                     </p>
                   </div>
@@ -905,89 +866,115 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
         </section>
       )}
 
-      {tab === 'firebase' && (
+
+      {tab === 'search' && (
         <section className="card">
-          <h3>Firebase Realtime Database Configuration</h3>
-          <p className="muted">
-            Project ID: <code>anti-theft-exam</code>. If your Realtime Database is
-            provisioned in a regional endpoint (not <code>default-rtdb.firebaseio.com</code>),
-            paste the exact Database URL from Firebase Console here.
-          </p>
-
-          <div className="field-row" style={{ marginTop: '1rem' }}>
-            <label className="field">
-              <span>Realtime Database URL</span>
-              <input
-                type="url"
-                value={rtdbUrlInput}
-                onChange={(e) => setRtdbUrlInput(e.target.value)}
-                placeholder="https://anti-theft-exam-default-rtdb.firebaseio.com"
-              />
-            </label>
-          </div>
-
-          <div className="row-actions" style={{ marginTop: '0.75rem' }}>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={handleSaveDatabaseUrl}
-            >
-              Save URL & Reload
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={connStatus.checking}
-              onClick={() => void handleTestConnection()}
-            >
-              <RefreshCw size={15} />
-              {connStatus.checking ? 'Testing...' : 'Test Connection'}
-            </button>
-          </div>
-
-          {connStatus.message && (
-            <div
-              className={`alert ${
-                connStatus.ok ? 'alert-success' : 'alert-danger'
-              }`}
-              style={{ marginTop: '1rem' }}
-            >
-              {connStatus.ok ? (
-                <CheckCircle2 size={18} />
-              ) : (
-                <AlertTriangle size={18} />
-              )}
-              <span>{connStatus.message}</span>
+          <div className="card-head">
+            <div>
+              <h3>Find a Student's Results</h3>
+              <p className="muted">
+                Search across ALL exams by student name, email, or student ID.
+              </p>
             </div>
-          )}
-
-          <div className="rules-snippet-box">
-            <h4>Recommended Firebase RTDB Rules (Submit-Once Enforcement)</h4>
-            <pre className="mono">{`{
-  "rules": {
-    "quizzes": {
-      ".read": true,
-      ".write": true
-    },
-    "attempts": {
-      "$quizId": {
-        "$studentKey": {
-          ".read": true,
-          ".write": "!data.exists() || newData.val() === null || (data.exists() && newData.child('status').val() === 'submitted')"
-        }
-      }
-    },
-    "submissions": {
-      "$quizId": {
-        ".read": true,
-        "$studentKey": {
-          ".write": "!data.exists() || newData.val() === null"
-        }
-      }
-    }
-  }
-}`}</pre>
           </div>
+
+          <form
+            className="row-actions"
+            style={{ marginTop: '0.75rem' }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void runStudentSearch();
+            }}
+          >
+            <input
+              type="search"
+              style={{ flex: 1 }}
+              placeholder="Search by name, email address, or student IDâ€¦"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <button
+              type="submit"
+              className="btn btn-primary btn-sm"
+              disabled={searchLoading || !searchQuery.trim()}
+            >
+              <Search size={15} />
+              {searchLoading ? 'Searchingâ€¦' : 'Search Results'}
+            </button>
+          </form>
+
+          {searchDone && allSubmissions.length === 0 ? (
+            <div className="empty-state" style={{ marginTop: '1rem' }}>
+              <Users size={24} />
+              <p className="muted">No results found for "{searchQuery}".</p>
+            </div>
+          ) : allSubmissions.length > 0 ? (
+            <div className="table-wrap" style={{ marginTop: '1rem' }}>
+              <table className="results-table">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Exam</th>
+                    <th>Score</th>
+                    <th>%</th>
+                    <th>Time</th>
+                    <th>Trigger</th>
+                    <th>Violations</th>
+                    <th>Submitted</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {allSubmissions.map((s) => (
+                    <tr key={`${s.quizId}-${s.id}`}>
+                      <td>
+                        <strong>{s.studentName}</strong>
+                        <div className="muted mono">{s.studentEmail || s.studentId}</div>
+                      </td>
+                      <td>
+                        <strong>{s.quizTitle}</strong>
+                        <div className="muted">{s.subject}</div>
+                      </td>
+                      <td>
+                        <strong>
+                          {s.score} / {s.totalMarks}
+                        </strong>
+                      </td>
+                      <td>{s.percentage}%</td>
+                      <td className="mono">{s.timeTakenSeconds}s</td>
+                      <td>
+                        <span
+                          className={`pill ${
+                            s.reason === 'manual_submit'
+                              ? 'pill-success'
+                              : s.reason === 'timer_expired'
+                                ? 'pill-warn'
+                                : 'pill-danger'
+                          }`}
+                        >
+                          {s.reason}
+                        </span>
+                      </td>
+                      <td>{s.violations?.length || 0}</td>
+                      <td>{new Date(s.submittedAt).toLocaleString()}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          title="Reset this Submit-Once lock"
+                          onClick={() =>
+                            void resetStudentAttempt(s.quizId, s.studentId)
+                          }
+                        >
+                          <RotateCcw size={14} /> Reset
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
         </section>
       )}
     </div>

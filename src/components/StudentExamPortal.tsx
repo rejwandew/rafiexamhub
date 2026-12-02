@@ -15,9 +15,11 @@ import {
 import { useAntiTheftExam } from '../hooks/useAntiTheftExam';
 import {
   checkAlreadySubmittedOrAttempted,
+  fetchAllSubmissions,
   startAndLockAttempt,
   submitExamOnce,
 } from '../lib/examService';
+import type { AppUser } from '../lib/auth';
 import type {
   QuizDefinition,
   QuizQuestion,
@@ -31,9 +33,10 @@ interface StudentExamPortalProps {
   quizzes: QuizDefinition[];
   loadingQuizzes: boolean;
   dbError: string | null;
+  user: AppUser;
 }
 
-type PortalStage = 'select' | 'active' | 'submitted';
+type PortalStage = 'hub' | 'select' | 'active' | 'submitted';
 
 function formatCountdown(totalSeconds: number): string {
   const clamped = Math.max(0, totalSeconds);
@@ -68,6 +71,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   quizzes,
   loadingQuizzes,
   dbError,
+  user,
 }) => {
   const activeQuizzes = useMemo(
     () => quizzes.filter((q) => q.isActive),
@@ -75,14 +79,16 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   );
 
   const [selectedQuizId, setSelectedQuizId] = useState<string>('');
-  const [studentName, setStudentName] = useState('');
-  const [studentId, setStudentId] = useState('');
-  const [studentEmail, setStudentEmail] = useState('');
+  const [studentName] = useState(() => user.displayName || user.email.split('@')[0]);
+  const [studentId] = useState(() => user.email.toLowerCase());
+  const [studentEmail] = useState(() => user.email.toLowerCase());
   const [accessCodeInput, setAccessCodeInput] = useState('');
+  const [myResults, setMyResults] = useState<StudentSubmission[]>([]);
+  const [resultsLoading, setResultsLoading] = useState(true);
   const [gateError, setGateError] = useState<string | null>(null);
   const [startingExam, setStartingExam] = useState(false);
 
-  const [stage, setStage] = useState<PortalStage>('select');
+  const [stage, setStage] = useState<PortalStage>('hub');
   const [examQuestions, setExamQuestions] = useState<QuizQuestion[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -98,6 +104,24 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   const hasSubmittedRef = useRef<boolean>(false);
   const activeQuizRef = useRef<QuizDefinition | null>(null);
   const examQuestionsRef = useRef<QuizQuestion[]>([]);
+
+  // Student hub: fetch ALL submissions and keep only this Google user's results
+  useEffect(() => {
+    if (stage !== 'hub') return;
+    let cancelled = false;
+    setResultsLoading(true);
+    fetchAllSubmissions()
+      .then((all) => {
+        if (cancelled) return;
+        const email = user.email.toLowerCase();
+        setMyResults(all.filter((s) => (s.studentEmail || s.studentId || '').toLowerCase() === email));
+      })
+      .catch(() => setMyResults([]))
+      .finally(() => !cancelled && setResultsLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [stage, user.email]);
 
   useEffect(() => {
     if (!selectedQuizId && activeQuizzes.length > 0) {
@@ -437,9 +461,21 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           <div className="receipt-footer">
             <Lock size={16} />
             <span>
-              Your answers are permanently sealed. Re-attempts for Student ID{' '}
-              <strong>{receipt.studentId}</strong> are blocked.
+              Your answers are permanently sealed. Re-attempts for{' '}
+              <strong>{receipt.studentEmail || receipt.studentId}</strong> are blocked.
             </span>
+          </div>
+          <div className="row-actions" style={{ marginTop: '1rem' }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setStage('hub');
+                setReceipt(null);
+              }}
+            >
+              Back to My Exam Hub
+            </button>
           </div>
         </div>
       </div>
@@ -630,6 +666,98 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     );
   }
 
+  if (stage === 'hub') {
+    return (
+      <div className="portal-shell">
+        <div className="card hub-card">
+          <div className="card-head">
+            <div>
+              <h2>My Exam Hub</h2>
+              <p className="muted">
+                Signed in as <strong>{user.displayName || user.email}</strong> ·{' '}
+                <code>{user.email}</code>
+              </p>
+            </div>
+            <div className="row-actions">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={loadingQuizzes || activeQuizzes.length === 0}
+                onClick={() => setStage('select')}
+              >
+                <Maximize2 size={15} />
+                Take an Exam
+              </button>
+            </div>
+          </div>
+
+          {dbError && (
+            <div className="alert alert-danger">
+              <AlertTriangle size={16} />
+              <span>{dbError}</span>
+            </div>
+          )}
+
+          <h3>My Results</h3>
+          {resultsLoading ? (
+            <div className="empty-state">
+              <Sparkles size={22} />
+              <p>Loading your results…</p>
+            </div>
+          ) : myResults.length === 0 ? (
+            <div className="empty-state">
+              <CheckCircle2 size={22} />
+              <p className="muted">No results yet — take your first exam.</p>
+            </div>
+          ) : (
+            <div className="table-wrap">
+              <table className="results-table">
+                <thead>
+                  <tr>
+                    <th>Exam</th>
+                    <th>Score</th>
+                    <th>%</th>
+                    <th>Time</th>
+                    <th>Trigger</th>
+                    <th>Violations</th>
+                    <th>Submitted</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {myResults.map((s) => {
+                    const badge = reasonBadgeLabel(s.reason);
+                    return (
+                      <tr key={`${s.quizId}-${s.id}`}>
+                        <td>
+                          <strong>{s.quizTitle}</strong>
+                          <div className="muted">{s.subject}</div>
+                        </td>
+                        <td>
+                          <strong>
+                            {s.score} / {s.totalMarks}
+                          </strong>
+                        </td>
+                        <td>{s.percentage}%</td>
+                        <td className="mono">{s.timeTakenSeconds}s</td>
+                        <td>
+                          <span className={`pill pill-${badge.tone}`}>
+                            {badge.label}
+                          </span>
+                        </td>
+                        <td>{s.violations?.length || 0}</td>
+                        <td>{new Date(s.submittedAt).toLocaleString()}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="portal-shell">
       <div className="portal-grid">
@@ -762,39 +890,11 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                 </div>
               )}
 
-              <div className="field-row">
-                <label className="field">
-                  <span>Full Name *</span>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Ayesha Rahman"
-                    value={studentName}
-                    onChange={(e) => setStudentName(e.target.value)}
-                  />
-                </label>
-
-                <label className="field">
-                  <span>Student ID / Roll No. *</span>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. CS-2026-042"
-                    value={studentId}
-                    onChange={(e) => setStudentId(e.target.value)}
-                  />
-                </label>
+              <div className="quiz-identity-strip">
+                <span className="muted">Signed in as</span>
+                <strong>{user.displayName || user.email}</strong>
+                <code>{user.email}</code>
               </div>
-
-              <label className="field">
-                <span>Email (Optional)</span>
-                <input
-                  type="email"
-                  placeholder="student@university.edu"
-                  value={studentEmail}
-                  onChange={(e) => setStudentEmail(e.target.value)}
-                />
-              </label>
 
               {selectedQuiz?.accessCode && (
                 <label className="field">

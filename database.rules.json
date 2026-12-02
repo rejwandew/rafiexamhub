@@ -1,22 +1,35 @@
 {
   "rules": {
+    "admins": {
+      ".read": "auth != null",
+      "$emailKey": {
+        ".write": "auth != null"
+      }
+    },
+    "students": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
     "quizzes": {
-      ".read": true,
-      ".write": true
+      ".read": "auth != null",
+      ".write": "auth != null"
     },
     "attempts": {
       "$quizId": {
         "$studentKey": {
-          ".read": true,
-          ".write": "!data.exists() || newData.val() === null || (data.exists() && newData.child('status').val() === 'submitted')"
+          ".read": "auth != null",
+          ".write": "auth != null && (!data.exists() || newData.val() === null || (data.exists() && newData.child('status').val() === 'submitted'))"
         }
       }
     },
     "submissions": {
+      ".read": "auth != null",
       "$quizId": {
-        ".read": true,
+        ".read": "auth != null",
         "$studentKey": {
-          ".write": "!data.exists() || newData.val() === null"
+          ".write": "auth != null && (!data.exists() || newData.val() === null)"
         }
       }
     }

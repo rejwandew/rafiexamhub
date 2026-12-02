@@ -305,3 +305,16 @@ export async function resetStudentAttempt(
   ]);
   clearLocalSubmittedReceipt(quizId, key);
 }
+
+export async function fetchAllSubmissions(): Promise<StudentSubmission[]> {
+  const snap = await get(ref(db, 'submissions'));
+  const val = snap.val() as Record<string, Record<string, StudentSubmission>> | null;
+  if (!val) return [];
+  const all: StudentSubmission[] = [];
+  for (const quizId of Object.keys(val)) {
+    for (const sub of Object.values(val[quizId] || {})) {
+      if (sub && sub.quizId) all.push(sub);
+    }
+  }
+  return all.sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+}
