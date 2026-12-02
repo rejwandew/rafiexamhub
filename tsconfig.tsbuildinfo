@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/studentexamportal.tsx","./src/components/teacheradminportal.tsx","./src/components/watermarkoverlay.tsx","./src/hooks/useantitheftexam.ts","./src/lib/examservice.ts","./src/lib/firebase.ts","./src/lib/quizjson.ts","./src/types/quiz.ts"],"version":"5.9.3"}

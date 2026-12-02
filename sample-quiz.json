@@ -1,0 +1,39 @@
+{
+  "title": "Computer Networks & Cyber Security Exam",
+  "subject": "Computer Science",
+  "timerMinutes": 10,
+  "timerSeconds": 0,
+  "accessCode": "",
+  "strictWindowSwitch": true,
+  "strictScreenshotBlock": true,
+  "shuffleQuestions": false,
+  "questions": [
+    {
+      "id": "q1",
+      "question": "Which protocol operates at the Transport Layer and provides reliable, connection-oriented delivery?",
+      "options": ["UDP", "TCP", "ICMP", "ARP"],
+      "correctIndex": 1,
+      "marks": 2,
+      "explanation": "TCP provides reliable, ordered, connection-oriented byte stream delivery."
+    },
+    {
+      "id": "q2",
+      "question": "What does the HTTP 403 status code indicate?",
+      "options": [
+        "Resource Not Found",
+        "Unauthorized (Authentication Required)",
+        "Forbidden (Server understood request but refuses to authorize it)",
+        "Internal Server Error"
+      ],
+      "correctIndex": 2,
+      "marks": 3
+    },
+    {
+      "id": "q3",
+      "question": "Which cryptographic mechanism guarantees message integrity and authenticity using a shared secret key?",
+      "options": ["Base64", "HMAC", "ROT13", "DNS"],
+      "correctIndex": 1,
+      "marks": 5
+    }
+  ]
+}

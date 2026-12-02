@@ -1,0 +1,24 @@
+{
+  "rules": {
+    "quizzes": {
+      ".read": true,
+      ".write": true
+    },
+    "attempts": {
+      "$quizId": {
+        "$studentKey": {
+          ".read": true,
+          ".write": "!data.exists() || newData.val() === null || (data.exists() && newData.child('status').val() === 'submitted')"
+        }
+      }
+    },
+    "submissions": {
+      "$quizId": {
+        ".read": true,
+        "$studentKey": {
+          ".write": "!data.exists() || newData.val() === null"
+        }
+      }
+    }
+  }
+}

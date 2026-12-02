@@ -1,0 +1,995 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  Database,
+  Download,
+  FileJson,
+  Lock,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+  Trash2,
+  Upload,
+  Users,
+  AlertTriangle,
+} from 'lucide-react';
+import {
+  deleteQuiz,
+  publishQuiz,
+  resetStudentAttempt,
+  subscribeSubmissions,
+  testRealtimeConnection,
+  toggleQuizActive,
+} from '../lib/examService';
+import { getDatabaseUrl, setCustomDatabaseUrl } from '../lib/firebase';
+import {
+  buildQuizDefinition,
+  downloadTemplateJson,
+  parseQuizJson,
+  SAMPLE_QUIZ_OBJECT,
+  type ParsedQuizDraft,
+} from '../lib/quizJson';
+import type { QuizDefinition, StudentSubmission } from '../types/quiz';
+
+interface TeacherAdminPortalProps {
+  quizzes: QuizDefinition[];
+  dbError: string | null;
+}
+
+const ADMIN_PASSCODE =
+  (import.meta.env.VITE_ADMIN_PASSCODE as string | undefined) || 'admin123';
+
+export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
+  quizzes,
+  dbError,
+}) => {
+  const [unlocked, setUnlocked] = useState<boolean>(() => {
+    return sessionStorage.getItem('shieldexam_admin_unlocked') === '1';
+  });
+  const [passInput, setPassInput] = useState('');
+  const [passError, setPassError] = useState<string | null>(null);
+
+  const [tab, setTab] = useState<'create' | 'manage' | 'results' | 'firebase'>('create');
+
+  // JSON Studio state
+  const [rawJson, setRawJson] = useState<string>(() =>
+    JSON.stringify(SAMPLE_QUIZ_OBJECT, null, 2)
+  );
+  const [draft, setDraft] = useState<ParsedQuizDraft>(() => ({
+    title: SAMPLE_QUIZ_OBJECT.title,
+    subject: SAMPLE_QUIZ_OBJECT.subject,
+    timerMinutes: SAMPLE_QUIZ_OBJECT.timerMinutes,
+    timerSeconds: SAMPLE_QUIZ_OBJECT.timerSeconds,
+    accessCode: SAMPLE_QUIZ_OBJECT.accessCode,
+    strictWindowSwitch: SAMPLE_QUIZ_OBJECT.strictWindowSwitch,
+    strictScreenshotBlock: SAMPLE_QUIZ_OBJECT.strictScreenshotBlock,
+    shuffleQuestions: SAMPLE_QUIZ_OBJECT.shuffleQuestions,
+    questions: SAMPLE_QUIZ_OBJECT.questions,
+  }));
+  const [editingQuizId, setEditingQuizId] = useState<string | undefined>(undefined);
+  const [parseErrors, setParseErrors] = useState<string[]>([]);
+  const [publishBusy, setPublishBusy] = useState(false);
+  const [publishMsg, setPublishMsg] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [bulkMarks, setBulkMarks] = useState<number>(2);
+  const [dragOver, setDragOver] = useState(false);
+
+  // Results monitoring state
+  const [selectedResultsQuizId, setSelectedResultsQuizId] = useState<string>('');
+  const [submissions, setSubmissions] = useState<StudentSubmission[]>([]);
+
+  // Firebase settings state
+  const [rtdbUrlInput, setRtdbUrlInput] = useState<string>(getDatabaseUrl());
+  const [connStatus, setConnStatus] = useState<{
+    checking: boolean;
+    ok?: boolean;
+    message?: string;
+  }>({ checking: false });
+
+  useEffect(() => {
+    if (!selectedResultsQuizId && quizzes.length > 0) {
+      setSelectedResultsQuizId(quizzes[0].id);
+    }
+  }, [quizzes, selectedResultsQuizId]);
+
+  useEffect(() => {
+    if (!unlocked || !selectedResultsQuizId) {
+      setSubmissions([]);
+      return;
+    }
+    const unsub = subscribeSubmissions(selectedResultsQuizId, setSubmissions);
+    return () => unsub();
+  }, [unlocked, selectedResultsQuizId]);
+
+  const totalDraftMarks = useMemo(
+    () => draft.questions.reduce((sum, q) => sum + Number(q.marks || 0), 0),
+    [draft.questions]
+  );
+
+  const handleUnlock = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passInput.trim() === ADMIN_PASSCODE) {
+      sessionStorage.setItem('shieldexam_admin_unlocked', '1');
+      setUnlocked(true);
+      setPassError(null);
+    } else {
+      setPassError('Incorrect teacher passcode.');
+    }
+  };
+
+  const applyJsonText = (text: string) => {
+    setRawJson(text);
+    setPublishMsg(null);
+    const res = parseQuizJson(text);
+    if (res.errors.length > 0 || !res.draft) {
+      setParseErrors(res.errors);
+      return;
+    }
+    setParseErrors([]);
+    setDraft(res.draft);
+  };
+
+  const handleFileUpload = async (file: File) => {
+    const text = await file.text();
+    setEditingQuizId(undefined);
+    applyJsonText(text);
+  };
+
+  const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragOver(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      await handleFileUpload(file);
+    }
+  };
+
+  const updateQuestionField = (
+    idx: number,
+    patch: Partial<ParsedQuizDraft['questions'][number]>
+  ) => {
+    setDraft((prev) => {
+      const next = [...prev.questions];
+      next[idx] = { ...next[idx], ...patch };
+      return { ...prev, questions: next };
+    });
+  };
+
+  const applyBulkMarks = () => {
+    if (!Number.isFinite(bulkMarks) || bulkMarks <= 0) return;
+    setDraft((prev) => ({
+      ...prev,
+      questions: prev.questions.map((q) => ({ ...q, marks: Number(bulkMarks) })),
+    }));
+  };
+
+  const handleAddBlankQuestion = () => {
+    setDraft((prev) => ({
+      ...prev,
+      questions: [
+        ...prev.questions,
+        {
+          id: `q_${prev.questions.length + 1}`,
+          question: 'New question prompt...',
+          options: ['Option A', 'Option B', 'Option C', 'Option D'],
+          correctIndex: 0,
+          marks: 1,
+        },
+      ],
+    }));
+  };
+
+  const handleRemoveQuestion = (idx: number) => {
+    if (draft.questions.length <= 1) return;
+    setDraft((prev) => ({
+      ...prev,
+      questions: prev.questions.filter((_, i) => i !== idx),
+    }));
+  };
+
+  const handlePublish = async () => {
+    setPublishMsg(null);
+    if (!draft.subject.trim() || !draft.title.trim()) {
+      setPublishMsg({
+        type: 'error',
+        text: 'Subject and Quiz Title are required.',
+      });
+      return;
+    }
+    if (draft.timerMinutes === 0 && draft.timerSeconds === 0) {
+      setPublishMsg({
+        type: 'error',
+        text: 'Timer must be greater than 0 seconds.',
+      });
+      return;
+    }
+
+    setPublishBusy(true);
+    try {
+      const quizObj = buildQuizDefinition(draft, editingQuizId, true);
+      await publishQuiz(quizObj);
+      setPublishMsg({
+        type: 'success',
+        text: `Published "${quizObj.title}" (${quizObj.subject}) with ${quizObj.questions.length} questions and ${quizObj.totalMarks} total marks to Firebase RTDB.`,
+      });
+      setSelectedResultsQuizId(quizObj.id);
+      setEditingQuizId(undefined);
+    } catch (err) {
+      setPublishMsg({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Failed to publish quiz to Firebase Realtime Database.',
+      });
+    } finally {
+      setPublishBusy(false);
+    }
+  };
+
+  const handleLoadQuizIntoEditor = (quiz: QuizDefinition) => {
+    setEditingQuizId(quiz.id);
+    const loadedDraft: ParsedQuizDraft = {
+      title: quiz.title,
+      subject: quiz.subject,
+      timerMinutes: quiz.timerMinutes,
+      timerSeconds: quiz.timerSeconds,
+      accessCode: quiz.accessCode || '',
+      strictWindowSwitch: quiz.strictWindowSwitch,
+      strictScreenshotBlock: quiz.strictScreenshotBlock,
+      shuffleQuestions: quiz.shuffleQuestions,
+      questions: quiz.questions,
+    };
+    setDraft(loadedDraft);
+    setRawJson(JSON.stringify(loadedDraft, null, 2));
+    setParseErrors([]);
+    setPublishMsg(null);
+    setTab('create');
+  };
+
+  const handleExportCsv = () => {
+    if (submissions.length === 0) return;
+    const headers = [
+      'Student ID',
+      'Student Name',
+      'Email',
+      'Subject',
+      'Quiz Title',
+      'Score',
+      'Total Marks',
+      'Percentage',
+      'Time Taken (s)',
+      'Submission Reason',
+      'Violations Count',
+      'Submitted At',
+    ];
+    const rows = submissions.map((s) => [
+      s.studentId,
+      s.studentName,
+      s.studentEmail || '',
+      s.subject,
+      s.quizTitle,
+      String(s.score),
+      String(s.totalMarks),
+      `${s.percentage}%`,
+      String(s.timeTakenSeconds),
+      s.reason,
+      String(s.violations?.length || 0),
+      new Date(s.submittedAt).toISOString(),
+    ]);
+    const csv = [headers, ...rows]
+      .map((row) =>
+        row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')
+      )
+      .join('\n');
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `exam-results-${selectedResultsQuizId}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleTestConnection = async () => {
+    setConnStatus({ checking: true });
+    const res = await testRealtimeConnection();
+    setConnStatus({
+      checking: false,
+      ok: res.ok,
+      message: res.ok
+        ? 'Connected to Firebase Realtime Database successfully!'
+        : res.error,
+    });
+  };
+
+  const handleSaveDatabaseUrl = () => {
+    setCustomDatabaseUrl(rtdbUrlInput);
+    window.location.reload();
+  };
+
+  if (!unlocked) {
+    return (
+      <div className="portal-shell">
+        <div className="card admin-lock-card">
+          <div className="receipt-icon">
+            <Lock size={28} />
+          </div>
+          <h2>Teacher / Admin Studio</h2>
+          <p className="muted">
+            Enter the instructor passcode to upload JSON quizzes, configure per-question
+            marks, timers, subjects, and monitor live proctored submissions.
+          </p>
+          <form onSubmit={handleUnlock} className="checkin-form">
+            <label className="field">
+              <span>Admin Passcode</span>
+              <input
+                type="password"
+                placeholder="Default: admin123"
+                value={passInput}
+                onChange={(e) => setPassInput(e.target.value)}
+                required
+              />
+            </label>
+            {passError && (
+              <div className="alert alert-danger">
+                <AlertTriangle size={16} />
+                <span>{passError}</span>
+              </div>
+            )}
+            <button type="submit" className="btn btn-primary">
+              <ShieldCheck size={17} />
+              Unlock Teacher Studio
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="portal-shell">
+      <div className="admin-subnav">
+        <button
+          type="button"
+          className={`tab-btn ${tab === 'create' ? 'active' : ''}`}
+          onClick={() => setTab('create')}
+        >
+          <FileJson size={16} />
+          JSON Quiz Studio
+        </button>
+        <button
+          type="button"
+          className={`tab-btn ${tab === 'manage' ? 'active' : ''}`}
+          onClick={() => setTab('manage')}
+        >
+          <ShieldCheck size={16} />
+          Published Quizzes ({quizzes.length})
+        </button>
+        <button
+          type="button"
+          className={`tab-btn ${tab === 'results' ? 'active' : ''}`}
+          onClick={() => setTab('results')}
+        >
+          <Users size={16} />
+          Live Results ({submissions.length})
+        </button>
+        <button
+          type="button"
+          className={`tab-btn ${tab === 'firebase' ? 'active' : ''}`}
+          onClick={() => setTab('firebase')}
+        >
+          <Database size={16} />
+          Firebase RTDB
+        </button>
+      </div>
+
+      {dbError && (
+        <div className="alert alert-danger" style={{ marginBottom: '1rem' }}>
+          <AlertTriangle size={18} />
+          <span>{dbError}</span>
+        </div>
+      )}
+
+      {tab === 'create' && (
+        <div className="studio-grid">
+          <section className="card">
+            <div className="card-head">
+              <div>
+                <h3>1. Import Quiz JSON File</h3>
+                <p className="muted">
+                  Upload a <code>.json</code> file or edit JSON directly to set subject,
+                  timer, and per-question marks.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={downloadTemplateJson}
+              >
+                <Download size={15} />
+                Template JSON
+              </button>
+            </div>
+
+            <div
+              className={`dropzone ${dragOver ? 'dragover' : ''}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={handleDrop}
+            >
+              <Upload size={24} />
+              <p>
+                Drag & drop your quiz <code>.json</code> file here, or
+              </p>
+              <label className="btn btn-secondary btn-sm">
+                Choose JSON File
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void handleFileUpload(file);
+                  }}
+                />
+              </label>
+            </div>
+
+            <label className="field" style={{ marginTop: '1rem' }}>
+              <span>JSON Editor (Live Validation)</span>
+              <textarea
+                className="json-textarea mono"
+                rows={16}
+                value={rawJson}
+                onChange={(e) => applyJsonText(e.target.value)}
+                spellCheck={false}
+              />
+            </label>
+
+            {parseErrors.length > 0 && (
+              <div className="alert alert-danger" style={{ marginTop: '0.75rem' }}>
+                <div>
+                  <strong>JSON Validation Issues:</strong>
+                  <ul style={{ margin: '0.35rem 0 0 1.2rem' }}>
+                    {parseErrors.map((err, i) => (
+                      <li key={i}>{err}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section className="card">
+            <div className="card-head">
+              <div>
+                <h3>2. Configure Subject, Timer & Question Marks</h3>
+                <p className="muted">
+                  Customize every setting from your JSON before publishing to Firebase.
+                </p>
+              </div>
+              <span className="pill pill-marks">
+                Total: {totalDraftMarks} Marks • {draft.questions.length} Qs
+              </span>
+            </div>
+
+            <div className="field-row">
+              <label className="field">
+                <span>Subject *</span>
+                <input
+                  type="text"
+                  value={draft.subject}
+                  onChange={(e) =>
+                    setDraft((p) => ({ ...p, subject: e.target.value }))
+                  }
+                  placeholder="e.g. Physics, Mathematics"
+                />
+              </label>
+
+              <label className="field">
+                <span>Quiz Title *</span>
+                <input
+                  type="text"
+                  value={draft.title}
+                  onChange={(e) =>
+                    setDraft((p) => ({ ...p, title: e.target.value }))
+                  }
+                  placeholder="Midterm Examination"
+                />
+              </label>
+            </div>
+
+            <div className="field-row three-col">
+              <label className="field">
+                <span>Timer (Minutes)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={360}
+                  value={draft.timerMinutes}
+                  onChange={(e) =>
+                    setDraft((p) => ({
+                      ...p,
+                      timerMinutes: Math.max(0, Number(e.target.value) || 0),
+                    }))
+                  }
+                />
+              </label>
+
+              <label className="field">
+                <span>Timer (Seconds)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={59}
+                  value={draft.timerSeconds}
+                  onChange={(e) =>
+                    setDraft((p) => ({
+                      ...p,
+                      timerSeconds: Math.min(
+                        59,
+                        Math.max(0, Number(e.target.value) || 0)
+                      ),
+                    }))
+                  }
+                />
+              </label>
+
+              <label className="field">
+                <span>Access Code (Optional)</span>
+                <input
+                  type="text"
+                  value={draft.accessCode}
+                  onChange={(e) =>
+                    setDraft((p) => ({ ...p, accessCode: e.target.value }))
+                  }
+                  placeholder="Leave blank for open"
+                />
+              </label>
+            </div>
+
+            <div className="toggles-row">
+              <label className="checkbox-pill">
+                <input
+                  type="checkbox"
+                  checked={draft.strictWindowSwitch}
+                  onChange={(e) =>
+                    setDraft((p) => ({
+                      ...p,
+                      strictWindowSwitch: e.target.checked,
+                    }))
+                  }
+                />
+                Auto-submit on Window/Tab Switch
+              </label>
+
+              <label className="checkbox-pill">
+                <input
+                  type="checkbox"
+                  checked={draft.strictScreenshotBlock}
+                  onChange={(e) =>
+                    setDraft((p) => ({
+                      ...p,
+                      strictScreenshotBlock: e.target.checked,
+                    }))
+                  }
+                />
+                Auto-submit on Screenshot Shortcut
+              </label>
+
+              <label className="checkbox-pill">
+                <input
+                  type="checkbox"
+                  checked={draft.shuffleQuestions}
+                  onChange={(e) =>
+                    setDraft((p) => ({
+                      ...p,
+                      shuffleQuestions: e.target.checked,
+                    }))
+                  }
+                />
+                Shuffle Questions
+              </label>
+            </div>
+
+            <div className="bulk-marks-bar">
+              <span>Set uniform marks for all questions:</span>
+              <div className="bulk-marks-actions">
+                <input
+                  type="number"
+                  min={0.5}
+                  step={0.5}
+                  value={bulkMarks}
+                  onChange={(e) => setBulkMarks(Number(e.target.value))}
+                />
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={applyBulkMarks}
+                >
+                  Apply to All
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={handleAddBlankQuestion}
+                >
+                  <Plus size={14} /> Add Question
+                </button>
+              </div>
+            </div>
+
+            <div className="questions-editor-list">
+              {draft.questions.map((q, idx) => (
+                <div key={`${q.id}-${idx}`} className="question-editor-item">
+                  <div className="qe-top">
+                    <span className="pill pill-info">Q{idx + 1}</span>
+                    <div className="qe-marks-group">
+                      <label>
+                        Marks:
+                        <input
+                          type="number"
+                          min={0.5}
+                          step={0.5}
+                          value={q.marks}
+                          onChange={(e) =>
+                            updateQuestionField(idx, {
+                              marks: Math.max(0.5, Number(e.target.value) || 1),
+                            })
+                          }
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        title="Remove question"
+                        onClick={() => handleRemoveQuestion(idx)}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <input
+                    type="text"
+                    className="qe-prompt-input"
+                    value={q.question}
+                    onChange={(e) =>
+                      updateQuestionField(idx, { question: e.target.value })
+                    }
+                  />
+
+                  <div className="qe-options-grid">
+                    {q.options.map((opt, optIdx) => (
+                      <div key={optIdx} className="qe-opt-row">
+                        <input
+                          type="radio"
+                          name={`correct-${idx}`}
+                          checked={q.correctIndex === optIdx}
+                          onChange={() =>
+                            updateQuestionField(idx, { correctIndex: optIdx })
+                          }
+                          title="Mark as correct option"
+                        />
+                        <input
+                          type="text"
+                          value={opt}
+                          onChange={(e) => {
+                            const updatedOpts = [...q.options];
+                            updatedOpts[optIdx] = e.target.value;
+                            updateQuestionField(idx, { options: updatedOpts });
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {publishMsg && (
+              <div
+                className={`alert ${
+                  publishMsg.type === 'success' ? 'alert-success' : 'alert-danger'
+                }`}
+                style={{ marginTop: '1rem' }}
+              >
+                {publishMsg.type === 'success' ? (
+                  <CheckCircle2 size={18} />
+                ) : (
+                  <AlertTriangle size={18} />
+                )}
+                <span>{publishMsg.text}</span>
+              </div>
+            )}
+
+            <div className="publish-footer">
+              <button
+                type="button"
+                className="btn btn-primary btn-lg"
+                disabled={publishBusy || parseErrors.length > 0}
+                onClick={handlePublish}
+              >
+                <Upload size={18} />
+                {publishBusy
+                  ? 'Publishing to Firebase...'
+                  : editingQuizId
+                    ? 'Update Published Quiz in Firebase'
+                    : 'Publish Quiz to Firebase'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {tab === 'manage' && (
+        <section className="card">
+          <h3>Published Examinations in Firebase Realtime Database</h3>
+          {quizzes.length === 0 ? (
+            <p className="muted">
+              No quizzes published yet. Import a JSON quiz in the Studio tab.
+            </p>
+          ) : (
+            <div className="quiz-manage-list">
+              {quizzes.map((q) => (
+                <div key={q.id} className="quiz-manage-row">
+                  <div>
+                    <div className="badge-row">
+                      <span className="subject-tag">{q.subject}</span>
+                      <span
+                        className={`pill ${
+                          q.isActive ? 'pill-success' : 'pill-warn'
+                        }`}
+                      >
+                        {q.isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </div>
+                    <h4>{q.title}</h4>
+                    <p className="muted">
+                      {q.questions.length} Questions • {q.totalMarks} Total Marks •
+                      Timer: {q.timerMinutes}m {q.timerSeconds}s • ID:{' '}
+                      <code>{q.id}</code>
+                    </p>
+                  </div>
+
+                  <div className="row-actions">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() =>
+                        void toggleQuizActive(q.id, !q.isActive)
+                      }
+                    >
+                      {q.isActive ? 'Deactivate' : 'Activate'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => handleLoadQuizIntoEditor(q)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
+                        setSelectedResultsQuizId(q.id);
+                        setTab('results');
+                      }}
+                    >
+                      Results
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      onClick={() => void deleteQuiz(q.id)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'results' && (
+        <section className="card">
+          <div className="card-head">
+            <div>
+              <h3>Live Proctored Submissions</h3>
+              <p className="muted">
+                Synced in real time from Firebase Realtime Database.
+              </p>
+            </div>
+            <div className="row-actions">
+              <select
+                value={selectedResultsQuizId}
+                onChange={(e) => setSelectedResultsQuizId(e.target.value)}
+              >
+                {quizzes.map((q) => (
+                  <option key={q.id} value={q.id}>
+                    [{q.subject}] {q.title}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={submissions.length === 0}
+                onClick={handleExportCsv}
+              >
+                <Download size={15} />
+                Export CSV
+              </button>
+            </div>
+          </div>
+
+          {submissions.length === 0 ? (
+            <div className="empty-state">
+              <Users size={26} />
+              <p className="muted">No student submissions recorded for this exam yet.</p>
+            </div>
+          ) : (
+            <div className="table-wrap">
+              <table className="results-table">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Score</th>
+                    <th>Time</th>
+                    <th>Submission Trigger</th>
+                    <th>Violations</th>
+                    <th>Submitted</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {submissions.map((s) => (
+                    <tr key={s.id}>
+                      <td>
+                        <strong>{s.studentName}</strong>
+                        <div className="muted mono">{s.studentId}</div>
+                      </td>
+                      <td>
+                        <strong>
+                          {s.score} / {s.totalMarks}
+                        </strong>{' '}
+                        <span className="muted">({s.percentage}%)</span>
+                      </td>
+                      <td className="mono">{s.timeTakenSeconds}s</td>
+                      <td>
+                        <span
+                          className={`pill ${
+                            s.reason === 'manual_submit'
+                              ? 'pill-success'
+                              : s.reason === 'timer_expired'
+                                ? 'pill-warn'
+                                : 'pill-danger'
+                          }`}
+                        >
+                          {s.reason}
+                        </span>
+                      </td>
+                      <td>{s.violations?.length || 0}</td>
+                      <td>{new Date(s.submittedAt).toLocaleTimeString()}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          title="Reset student's Submit-Once lock"
+                          onClick={() =>
+                            void resetStudentAttempt(s.quizId, s.studentId)
+                          }
+                        >
+                          <RotateCcw size={14} /> Reset
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'firebase' && (
+        <section className="card">
+          <h3>Firebase Realtime Database Configuration</h3>
+          <p className="muted">
+            Project ID: <code>anti-theft-exam</code>. If your Realtime Database is
+            provisioned in a regional endpoint (not <code>default-rtdb.firebaseio.com</code>),
+            paste the exact Database URL from Firebase Console here.
+          </p>
+
+          <div className="field-row" style={{ marginTop: '1rem' }}>
+            <label className="field">
+              <span>Realtime Database URL</span>
+              <input
+                type="url"
+                value={rtdbUrlInput}
+                onChange={(e) => setRtdbUrlInput(e.target.value)}
+                placeholder="https://anti-theft-exam-default-rtdb.firebaseio.com"
+              />
+            </label>
+          </div>
+
+          <div className="row-actions" style={{ marginTop: '0.75rem' }}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={handleSaveDatabaseUrl}
+            >
+              Save URL & Reload
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={connStatus.checking}
+              onClick={() => void handleTestConnection()}
+            >
+              <RefreshCw size={15} />
+              {connStatus.checking ? 'Testing...' : 'Test Connection'}
+            </button>
+          </div>
+
+          {connStatus.message && (
+            <div
+              className={`alert ${
+                connStatus.ok ? 'alert-success' : 'alert-danger'
+              }`}
+              style={{ marginTop: '1rem' }}
+            >
+              {connStatus.ok ? (
+                <CheckCircle2 size={18} />
+              ) : (
+                <AlertTriangle size={18} />
+              )}
+              <span>{connStatus.message}</span>
+            </div>
+          )}
+
+          <div className="rules-snippet-box">
+            <h4>Recommended Firebase RTDB Rules (Submit-Once Enforcement)</h4>
+            <pre className="mono">{`{
+  "rules": {
+    "quizzes": {
+      ".read": true,
+      ".write": true
+    },
+    "attempts": {
+      "$quizId": {
+        "$studentKey": {
+          ".read": true,
+          ".write": "!data.exists() || newData.val() === null || (data.exists() && newData.child('status').val() === 'submitted')"
+        }
+      }
+    },
+    "submissions": {
+      "$quizId": {
+        ".read": true,
+        "$studentKey": {
+          ".write": "!data.exists() || newData.val() === null"
+        }
+      }
+    }
+  }
+}`}</pre>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};

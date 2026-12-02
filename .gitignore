@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment & local overrides
+.env
+.env.*
+!.env.example
+
+# Vercel
+.vercel
+
+# Editor / OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,835 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  EyeOff,
+  Lock,
+  Maximize2,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
+import { useAntiTheftExam } from '../hooks/useAntiTheftExam';
+import {
+  checkAlreadySubmittedOrAttempted,
+  startAndLockAttempt,
+  submitExamOnce,
+} from '../lib/examService';
+import type {
+  QuizDefinition,
+  QuizQuestion,
+  StudentSubmission,
+  SubmissionReason,
+  ViolationEvent,
+} from '../types/quiz';
+import { WatermarkOverlay } from './WatermarkOverlay';
+
+interface StudentExamPortalProps {
+  quizzes: QuizDefinition[];
+  loadingQuizzes: boolean;
+  dbError: string | null;
+}
+
+type PortalStage = 'select' | 'active' | 'submitted';
+
+function formatCountdown(totalSeconds: number): string {
+  const clamped = Math.max(0, totalSeconds);
+  const hrs = Math.floor(clamped / 3600);
+  const mins = Math.floor((clamped % 3600) / 60);
+  const secs = clamped % 60;
+  if (hrs > 0) {
+    return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function reasonBadgeLabel(reason: SubmissionReason): {
+  label: string;
+  tone: 'success' | 'warn' | 'danger';
+} {
+  switch (reason) {
+    case 'manual_submit':
+      return { label: 'Submitted Normally', tone: 'success' };
+    case 'timer_expired':
+      return { label: 'Auto-Submitted (Time Expired)', tone: 'warn' };
+    case 'fullscreen_exit':
+      return { label: 'Auto-Submitted (Exited Fullscreen)', tone: 'danger' };
+    case 'window_switch':
+      return { label: 'Auto-Submitted (Window/Tab Switched)', tone: 'danger' };
+    case 'screenshot_attempt':
+      return { label: 'Auto-Submitted (Screenshot Attempt)', tone: 'danger' };
+  }
+}
+
+export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
+  quizzes,
+  loadingQuizzes,
+  dbError,
+}) => {
+  const activeQuizzes = useMemo(
+    () => quizzes.filter((q) => q.isActive),
+    [quizzes]
+  );
+
+  const [selectedQuizId, setSelectedQuizId] = useState<string>('');
+  const [studentName, setStudentName] = useState('');
+  const [studentId, setStudentId] = useState('');
+  const [studentEmail, setStudentEmail] = useState('');
+  const [accessCodeInput, setAccessCodeInput] = useState('');
+  const [gateError, setGateError] = useState<string | null>(null);
+  const [startingExam, setStartingExam] = useState(false);
+
+  const [stage, setStage] = useState<PortalStage>('select');
+  const [examQuestions, setExamQuestions] = useState<QuizQuestion[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [violations, setViolations] = useState<ViolationEvent[]>([]);
+  const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [receipt, setReceipt] = useState<StudentSubmission | null>(null);
+
+  // Refs prevent stale closures on instantaneous fullscreen/blur auto-submit
+  const answersRef = useRef<Record<string, number>>({});
+  const violationsRef = useRef<ViolationEvent[]>([]);
+  const startedAtRef = useRef<number>(0);
+  const hasSubmittedRef = useRef<boolean>(false);
+  const activeQuizRef = useRef<QuizDefinition | null>(null);
+  const examQuestionsRef = useRef<QuizQuestion[]>([]);
+
+  useEffect(() => {
+    if (!selectedQuizId && activeQuizzes.length > 0) {
+      setSelectedQuizId(activeQuizzes[0].id);
+    }
+  }, [activeQuizzes, selectedQuizId]);
+
+  const selectedQuiz = useMemo(
+    () => activeQuizzes.find((q) => q.id === selectedQuizId) || activeQuizzes[0] || null,
+    [activeQuizzes, selectedQuizId]
+  );
+
+  const appendViolation = useCallback((event: ViolationEvent) => {
+    violationsRef.current = [...violationsRef.current, event];
+    setViolations(violationsRef.current);
+  }, []);
+
+  const performSubmission = useCallback(
+    async (reason: SubmissionReason) => {
+      if (hasSubmittedRef.current) return;
+      const quiz = activeQuizRef.current;
+      if (!quiz) return;
+
+      hasSubmittedRef.current = true;
+      setSubmitting(true);
+
+      const questions = examQuestionsRef.current;
+      const currentAnswers = answersRef.current;
+
+      let score = 0;
+      let correctCount = 0;
+
+      for (const q of questions) {
+        const chosen = currentAnswers[q.id];
+        if (typeof chosen === 'number' && chosen === q.correctIndex) {
+          score += Number(q.marks || 1);
+          correctCount += 1;
+        }
+      }
+
+      const totalMarks = questions.reduce((sum, q) => sum + Number(q.marks || 1), 0);
+      const submittedAt = Date.now();
+      const timeTakenSeconds = Math.max(
+        1,
+        Math.round((submittedAt - startedAtRef.current) / 1000)
+      );
+      const percentage =
+        totalMarks > 0 ? Number(((score / totalMarks) * 100).toFixed(1)) : 0;
+
+      try {
+        const result = await submitExamOnce({
+          quizId: quiz.id,
+          quizTitle: quiz.title,
+          subject: quiz.subject,
+          studentName: studentName.trim(),
+          studentId: studentId.trim(),
+          studentEmail: studentEmail.trim() || undefined,
+          answers: currentAnswers,
+          score: Number(score.toFixed(2)),
+          totalMarks: Number(totalMarks.toFixed(2)),
+          correctCount,
+          totalQuestions: questions.length,
+          percentage,
+          startedAt: startedAtRef.current,
+          submittedAt,
+          timeTakenSeconds,
+          reason,
+          violations: violationsRef.current,
+        });
+
+        setReceipt(result.submission);
+        setStage('submitted');
+      } catch (err) {
+        setGateError(
+          err instanceof Error
+            ? err.message
+            : 'Failed to save submission to Firebase Realtime Database.'
+        );
+        // Still lock UI on submitted screen with local summary if Firebase write failed
+        setReceipt({
+          id: studentId.trim(),
+          quizId: quiz.id,
+          quizTitle: quiz.title,
+          subject: quiz.subject,
+          studentName: studentName.trim(),
+          studentId: studentId.trim(),
+          answers: currentAnswers,
+          score: Number(score.toFixed(2)),
+          totalMarks: Number(totalMarks.toFixed(2)),
+          correctCount,
+          totalQuestions: questions.length,
+          percentage,
+          startedAt: startedAtRef.current,
+          submittedAt,
+          timeTakenSeconds,
+          reason,
+          violations: violationsRef.current,
+        });
+        setStage('submitted');
+      } finally {
+        setSubmitting(false);
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => undefined);
+        }
+      }
+    },
+    [studentEmail, studentId, studentName]
+  );
+
+  const handleAutoSubmitFromSecurity = useCallback(
+    (reason: SubmissionReason) => {
+      void performSubmission(reason);
+    },
+    [performSubmission]
+  );
+
+  const {
+    isFullscreen,
+    privacyShieldReason,
+    warningBanner,
+    enterFullscreen,
+    exitFullscreenSafely,
+  } = useAntiTheftExam({
+    isExamActive: stage === 'active',
+    strictWindowSwitch: selectedQuiz?.strictWindowSwitch ?? true,
+    strictScreenshotBlock: selectedQuiz?.strictScreenshotBlock ?? true,
+    onViolationLogged: appendViolation,
+    onAutoSubmit: handleAutoSubmitFromSecurity,
+  });
+
+  // Countdown Timer
+  useEffect(() => {
+    if (stage !== 'active') return;
+
+    const timer = window.setInterval(() => {
+      setRemainingSeconds((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(timer);
+          void performSubmission('timer_expired');
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [stage, performSubmission]);
+
+  const handleSelectOption = (questionId: string, optionIndex: number) => {
+    if (hasSubmittedRef.current) return;
+    const next = { ...answersRef.current, [questionId]: optionIndex };
+    answersRef.current = next;
+    setAnswers(next);
+  };
+
+  const handleStartExam = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGateError(null);
+
+    if (!selectedQuiz) {
+      setGateError('No active exam is currently available.');
+      return;
+    }
+
+    if (!studentName.trim() || !studentId.trim()) {
+      setGateError('Please enter both your Full Name and Student ID.');
+      return;
+    }
+
+    if (
+      selectedQuiz.accessCode &&
+      accessCodeInput.trim() !== selectedQuiz.accessCode.trim()
+    ) {
+      setGateError('Invalid exam access code.');
+      return;
+    }
+
+    setStartingExam(true);
+    try {
+      // 1. Check Submit-Once status in Firebase RTDB + localStorage
+      const status = await checkAlreadySubmittedOrAttempted(
+        selectedQuiz.id,
+        studentId.trim()
+      );
+      if (status.blocked) {
+        if (status.existingSubmission) {
+          setReceipt(status.existingSubmission);
+          setStage('submitted');
+          return;
+        }
+        setGateError(
+          status.reason === 'already_submitted'
+            ? 'This Student ID has already submitted this exam. Only one submission is allowed.'
+            : 'An attempt for this Student ID is already locked. Contact your teacher to reset it.'
+        );
+        return;
+      }
+
+      // 2. Request browser Fullscreen from the user gesture BEFORE revealing questions
+      const fsOk = await enterFullscreen();
+      if (!fsOk) {
+        setGateError(
+          'Fullscreen permission is mandatory to take this exam. Please allow fullscreen mode and try again.'
+        );
+        return;
+      }
+
+      // 3. Lock the attempt atomically in Firebase RTDB
+      const lock = await startAndLockAttempt(
+        selectedQuiz.id,
+        studentId.trim(),
+        studentName.trim()
+      );
+      if (!lock.ok) {
+        await exitFullscreenSafely();
+        setGateError(lock.error || 'Could not start exam attempt.');
+        return;
+      }
+
+      // 4. Prepare questions and start timer
+      const preparedQuestions = selectedQuiz.shuffleQuestions
+        ? [...selectedQuiz.questions].sort(() => Math.random() - 0.5)
+        : [...selectedQuiz.questions];
+
+      activeQuizRef.current = selectedQuiz;
+      examQuestionsRef.current = preparedQuestions;
+      answersRef.current = {};
+      violationsRef.current = [];
+      startedAtRef.current = Date.now();
+      hasSubmittedRef.current = false;
+
+      const totalSecs = Math.max(
+        10,
+        (selectedQuiz.timerMinutes || 0) * 60 + (selectedQuiz.timerSeconds || 0)
+      );
+
+      setExamQuestions(preparedQuestions);
+      setAnswers({});
+      setViolations([]);
+      setCurrentIndex(0);
+      setRemainingSeconds(totalSecs);
+      setStage('active');
+    } catch (err) {
+      await exitFullscreenSafely();
+      setGateError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to connect to Firebase Realtime Database. Check database URL & rules.'
+      );
+    } finally {
+      setStartingExam(false);
+    }
+  };
+
+  if (stage === 'submitted' && receipt) {
+    const badge = reasonBadgeLabel(receipt.reason);
+    return (
+      <div className="portal-shell">
+        <div className="card receipt-card">
+          <div className="receipt-header">
+            <div className="receipt-icon">
+              <CheckCircle2 size={32} />
+            </div>
+            <div>
+              <span className={`pill pill-${badge.tone}`}>{badge.label}</span>
+              <h2>Exam Submission Locked</h2>
+              <p className="muted">
+                Submit-Once policy verified and recorded in Firebase Realtime Database.
+              </p>
+            </div>
+          </div>
+
+          <div className="receipt-metrics">
+            <div className="metric-box">
+              <span className="metric-label">Score</span>
+              <strong className="metric-value">
+                {receipt.score} / {receipt.totalMarks}
+              </strong>
+            </div>
+            <div className="metric-box">
+              <span className="metric-label">Percentage</span>
+              <strong className="metric-value">{receipt.percentage}%</strong>
+            </div>
+            <div className="metric-box">
+              <span className="metric-label">Correct Answers</span>
+              <strong className="metric-value">
+                {receipt.correctCount} / {receipt.totalQuestions}
+              </strong>
+            </div>
+            <div className="metric-box">
+              <span className="metric-label">Time Taken</span>
+              <strong className="metric-value">
+                {formatCountdown(receipt.timeTakenSeconds)}
+              </strong>
+            </div>
+          </div>
+
+          <div className="receipt-meta-grid">
+            <div>
+              <span className="muted">Student</span>
+              <p>
+                {receipt.studentName} (<code>{receipt.studentId}</code>)
+              </p>
+            </div>
+            <div>
+              <span className="muted">Subject & Exam</span>
+              <p>
+                {receipt.subject} — {receipt.quizTitle}
+              </p>
+            </div>
+            <div>
+              <span className="muted">Submitted At</span>
+              <p>{new Date(receipt.submittedAt).toLocaleString()}</p>
+            </div>
+            <div>
+              <span className="muted">Security Violations Logged</span>
+              <p>{receipt.violations?.length || 0} event(s)</p>
+            </div>
+          </div>
+
+          {receipt.violations && receipt.violations.length > 0 && (
+            <div className="violation-log-box">
+              <h4>Security Audit Trail</h4>
+              <ul>
+                {receipt.violations.map((v, i) => (
+                  <li key={`${v.timestamp}-${i}`}>
+                    <span className="mono">
+                      {new Date(v.timestamp).toLocaleTimeString()}
+                    </span>{' '}
+                    — <strong>{v.type}</strong>: {v.message}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="receipt-footer">
+            <Lock size={16} />
+            <span>
+              Your answers are permanently sealed. Re-attempts for Student ID{' '}
+              <strong>{receipt.studentId}</strong> are blocked.
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (stage === 'active' && selectedQuiz) {
+    const currentQ = examQuestions[currentIndex];
+    const answeredCount = Object.keys(answers).length;
+    const isLowTime = remainingSeconds <= 60;
+
+    return (
+      <div className="exam-fullscreen-container no-select">
+        <WatermarkOverlay
+          studentName={studentName}
+          studentId={studentId}
+          quizId={selectedQuiz.id}
+        />
+
+        {privacyShieldReason && (
+          <div className="privacy-shield">
+            <EyeOff size={48} />
+            <h2>Screen Protected</h2>
+            <p>{privacyShieldReason}</p>
+          </div>
+        )}
+
+        {!isFullscreen && !privacyShieldReason && (
+          <div className="privacy-shield">
+            <Maximize2 size={48} />
+            <h2>Fullscreen Required</h2>
+            <p>Submitting your examination...</p>
+          </div>
+        )}
+
+        <header className="exam-topbar">
+          <div className="exam-topbar-left">
+            <span className="subject-tag">{selectedQuiz.subject}</span>
+            <div>
+              <h1>{selectedQuiz.title}</h1>
+              <p className="muted-light">
+                {studentName} ({studentId}) • Anti-Theft Lock Active
+              </p>
+            </div>
+          </div>
+
+          <div className="exam-topbar-right">
+            <div className={`timer-pill ${isLowTime ? 'timer-danger' : ''}`}>
+              <Clock size={18} />
+              <span className="mono">{formatCountdown(remainingSeconds)}</span>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={submitting}
+              onClick={() => void performSubmission('manual_submit')}
+            >
+              <ShieldCheck size={17} />
+              {submitting ? 'Submitting...' : 'Submit Exam'}
+            </button>
+          </div>
+        </header>
+
+        {warningBanner && (
+          <div className="exam-warning-toast">
+            <ShieldAlert size={18} />
+            <span>{warningBanner}</span>
+          </div>
+        )}
+
+        <main className="exam-workspace">
+          <section className="question-stage card">
+            {currentQ && (
+              <>
+                <div className="question-meta">
+                  <span className="pill pill-info">
+                    Question {currentIndex + 1} of {examQuestions.length}
+                  </span>
+                  <span className="pill pill-marks">
+                    {currentQ.marks} {currentQ.marks === 1 ? 'Mark' : 'Marks'}
+                  </span>
+                </div>
+
+                <h2 className="question-prompt">{currentQ.question}</h2>
+
+                <div className="options-list">
+                  {currentQ.options.map((opt, optIdx) => {
+                    const isSelected = answers[currentQ.id] === optIdx;
+                    const letter = String.fromCharCode(65 + optIdx);
+                    return (
+                      <button
+                        key={optIdx}
+                        type="button"
+                        className={`option-card ${isSelected ? 'selected' : ''}`}
+                        onClick={() => handleSelectOption(currentQ.id, optIdx)}
+                      >
+                        <span className="option-letter">{letter}</span>
+                        <span className="option-text">{opt}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="question-nav-footer">
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={currentIndex === 0}
+                    onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+                  >
+                    <ArrowLeft size={16} />
+                    Previous
+                  </button>
+
+                  {currentIndex < examQuestions.length - 1 ? (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() =>
+                        setCurrentIndex((i) =>
+                          Math.min(examQuestions.length - 1, i + 1)
+                        )
+                      }
+                    >
+                      Next
+                      <ArrowRight size={16} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={submitting}
+                      onClick={() => void performSubmission('manual_submit')}
+                    >
+                      <CheckCircle2 size={16} />
+                      Finish & Submit Once
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </section>
+
+          <aside className="exam-sidebar card">
+            <div className="sidebar-section">
+              <h3>Question Navigator</h3>
+              <p className="muted">
+                Answered {answeredCount} of {examQuestions.length}
+              </p>
+              <div className="navigator-grid">
+                {examQuestions.map((q, idx) => {
+                  const answered = typeof answers[q.id] === 'number';
+                  const current = idx === currentIndex;
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      className={`nav-dot ${current ? 'current' : ''} ${answered ? 'answered' : ''}`}
+                      onClick={() => setCurrentIndex(idx)}
+                    >
+                      {idx + 1}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="sidebar-section proctor-rules">
+              <h4>
+                <ShieldAlert size={16} /> Active Protection
+              </h4>
+              <ul>
+                <li>Fullscreen locked — exiting auto-submits</li>
+                <li>Window/tab switching auto-submits</li>
+                <li>Screenshots, copy, right-click & print blocked</li>
+                <li>Submit-Once enforced in Firebase RTDB</li>
+              </ul>
+              {violations.length > 0 && (
+                <p className="violation-count">
+                  {violations.length} blocked action(s) logged
+                </p>
+              )}
+            </div>
+          </aside>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="portal-shell">
+      <div className="portal-grid">
+        <section className="card hero-rules-card">
+          <div className="badge-row">
+            <span className="pill pill-info">
+              <ShieldCheck size={14} /> Proctored Exam Mode
+            </span>
+          </div>
+          <h2>Anti-Theft Examination Rules</h2>
+          <p className="muted">
+            Read the security policy carefully before entering fullscreen mode.
+          </p>
+
+          <div className="rules-list">
+            <div className="rule-item">
+              <Maximize2 size={20} />
+              <div>
+                <strong>Mandatory Fullscreen Lock</strong>
+                <p>
+                  Exam questions open in fullscreen. Pressing <code>Esc</code> or
+                  exiting fullscreen immediately submits your current answers.
+                </p>
+              </div>
+            </div>
+
+            <div className="rule-item">
+              <AlertTriangle size={20} />
+              <div>
+                <strong>No Window or Tab Switching</strong>
+                <p>
+                  Switching tabs, Alt-Tabbing, or minimizing the browser window
+                  blacks out the screen and triggers automatic submission.
+                </p>
+              </div>
+            </div>
+
+            <div className="rule-item">
+              <EyeOff size={20} />
+              <div>
+                <strong>No Screenshots or Copying</strong>
+                <p>
+                  PrintScreen, snipping shortcuts, DevTools, right-click, copy/paste,
+                  and printing are blocked, with a live student watermark overlay.
+                </p>
+              </div>
+            </div>
+
+            <div className="rule-item">
+              <Lock size={20} />
+              <div>
+                <strong>Submit-Once Enforcement</strong>
+                <p>
+                  Each Student ID is locked atomically in Google Firebase Realtime
+                  Database and can submit only once per exam.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="card checkin-card">
+          <h2>Student Check-In</h2>
+          <p className="muted">
+            Select your active exam and verify your identity to begin.
+          </p>
+
+          {dbError && (
+            <div className="alert alert-danger">
+              <AlertTriangle size={18} />
+              <span>{dbError}</span>
+            </div>
+          )}
+
+          {loadingQuizzes ? (
+            <div className="empty-state">
+              <Sparkles size={24} />
+              <p>Loading active exams from Firebase Realtime Database...</p>
+            </div>
+          ) : activeQuizzes.length === 0 ? (
+            <div className="empty-state">
+              <Lock size={28} />
+              <h3>No Active Exams Available</h3>
+              <p className="muted">
+                Ask your teacher or admin to upload a JSON quiz and activate it in
+                the Teacher Studio.
+              </p>
+            </div>
+          ) : (
+            <form onSubmit={handleStartExam} className="checkin-form">
+              <label className="field">
+                <span>Select Examination</span>
+                <select
+                  value={selectedQuiz?.id || ''}
+                  onChange={(e) => setSelectedQuizId(e.target.value)}
+                >
+                  {activeQuizzes.map((q) => (
+                    <option key={q.id} value={q.id}>
+                      [{q.subject}] {q.title} — {q.questions.length} Qs •{' '}
+                      {q.totalMarks} Marks • {q.timerMinutes}m{' '}
+                      {q.timerSeconds > 0 ? `${q.timerSeconds}s` : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {selectedQuiz && (
+                <div className="quiz-summary-strip">
+                  <div>
+                    <small>Subject</small>
+                    <strong>{selectedQuiz.subject}</strong>
+                  </div>
+                  <div>
+                    <small>Questions</small>
+                    <strong>{selectedQuiz.questions.length}</strong>
+                  </div>
+                  <div>
+                    <small>Total Marks</small>
+                    <strong>{selectedQuiz.totalMarks}</strong>
+                  </div>
+                  <div>
+                    <small>Timer</small>
+                    <strong>
+                      {selectedQuiz.timerMinutes}m{' '}
+                      {selectedQuiz.timerSeconds > 0
+                        ? `${selectedQuiz.timerSeconds}s`
+                        : ''}
+                    </strong>
+                  </div>
+                </div>
+              )}
+
+              <div className="field-row">
+                <label className="field">
+                  <span>Full Name *</span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Ayesha Rahman"
+                    value={studentName}
+                    onChange={(e) => setStudentName(e.target.value)}
+                  />
+                </label>
+
+                <label className="field">
+                  <span>Student ID / Roll No. *</span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. CS-2026-042"
+                    value={studentId}
+                    onChange={(e) => setStudentId(e.target.value)}
+                  />
+                </label>
+              </div>
+
+              <label className="field">
+                <span>Email (Optional)</span>
+                <input
+                  type="email"
+                  placeholder="student@university.edu"
+                  value={studentEmail}
+                  onChange={(e) => setStudentEmail(e.target.value)}
+                />
+              </label>
+
+              {selectedQuiz?.accessCode && (
+                <label className="field">
+                  <span>Exam Access Code *</span>
+                  <input
+                    type="password"
+                    required
+                    placeholder="Enter instructor access code"
+                    value={accessCodeInput}
+                    onChange={(e) => setAccessCodeInput(e.target.value)}
+                  />
+                </label>
+              )}
+
+              {gateError && (
+                <div className="alert alert-danger">
+                  <AlertTriangle size={18} />
+                  <span>{gateError}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="btn btn-primary btn-lg"
+                disabled={startingExam}
+              >
+                <Maximize2 size={18} />
+                {startingExam
+                  ? 'Verifying & Entering Fullscreen...'
+                  : 'Enter Fullscreen & Start Exam'}
+              </button>
+            </form>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+};
