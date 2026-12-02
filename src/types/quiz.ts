@@ -53,6 +53,7 @@ export interface StudentSubmission {
   studentId: string;
   studentEmail?: string;
   answers: Record<string, number>;
+  reviewQuestions?: QuizQuestion[];
   score: number;
   totalMarks: number;
   correctCount: number;
@@ -72,3 +73,4 @@ export interface ActiveAttempt {
   startedAt: number;
   status: 'in_progress' | 'submitted';
 }
+
