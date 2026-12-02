@@ -2428,7 +2428,8 @@
               }
             </section>
           `;
-tabBody = `
+        } else if (state.adminTab === 'search') {
+          tabBody = `
             <section class="card">
               <h3>Find a Student's Results</h3>
               <p class="muted">Search across ALL exams by student name, email, or student ID.</p>
