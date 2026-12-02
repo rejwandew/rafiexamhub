@@ -953,6 +953,15 @@ select {
   resize: vertical;
 }
 
+.json-editor-actions {
+  justify-content: flex-end;
+  margin-top: 0.6rem;
+}
+
+.json-editor-status {
+  margin: 0.65rem 0 0;
+}
+
 .toggles-row {
   display: flex;
   flex-wrap: wrap;
