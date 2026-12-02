@@ -1,6 +1,6 @@
 # ShieldExam — Anti-Theft Proctored Quiz Platform
 
-A React + TypeScript + Vite examination portal backed by **Google Firebase Realtime Database**, featuring strict anti-theft proctoring, fullscreen enforcement, Submit-Once locking, and a Teacher JSON Quiz Studio.
+A Vite-hosted examination portal backed by **Google Firebase Realtime Database**. The deployed page currently runs from the standalone JavaScript in the root `index.html`; a separate React + TypeScript implementation is also present under `src/`.
 
 ## Features
 
@@ -21,8 +21,8 @@ A React + TypeScript + Vite examination portal backed by **Google Firebase Realt
 ### Teacher / Admin Studio
 - **Passcode Protected** (default passcode: `admin123`, configurable via `VITE_ADMIN_PASSCODE`).
 - **JSON Quiz Importer & Editor**:
-  - Upload or paste quiz JSON (see `sample-quiz.json`), click **Apply JSON** to load it into the editor, or use **Clear** to empty the JSON text area.
-  - Download a template and configure **Subject**, **Quiz Title**, **Timer (minutes & seconds)**, **Access Code**, and **individual marks for each question** (or bulk-apply uniform marks).
+  - Paste valid quiz JSON and click **Apply JSON** to load it into the editor. **Clear** empties only the text area; it does not delete published quizzes.
+  - Click **Publish Quiz to Firebase** to save the applied quiz to Realtime Database.
 - **Live Results & Proctoring Monitor**:
   - Real-time stream of student scores, time taken, submission trigger (`manual_submit`, `timer_expired`, `fullscreen_exit`, `window_switch`, `screenshot_attempt`), and logged violations.
   - Export results to CSV or reset an individual student's Submit-Once lock if needed.

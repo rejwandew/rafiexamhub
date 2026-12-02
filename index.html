@@ -1196,8 +1196,10 @@
         adminTab: 'create', // 'create' | 'manage' | 'results'
         rawJson: JSON.stringify(SAMPLE_QUIZ, null, 2),
         draft: JSON.parse(JSON.stringify(SAMPLE_QUIZ)),
+        jsonApplied: true,
         editingQuizId: null,
         parseErrors: [],
+        publishBusy: false,
         publishMsg: null,
         bulkMarks: 2,
         selectedResultsQuizId: 'ALL',
@@ -2288,12 +2290,12 @@
                   </label>
                 </div>
                 <div class="json-actions-bar">
-                  <span style="font-size:0.86rem;font-weight:600;color:#cbd5e1;">Paste / Type JSON Here (Live Sync)</span>
+                  <span style="font-size:0.86rem;font-weight:600;color:#cbd5e1;">Paste / Type JSON Here (Click Apply JSON to load)</span>
                   <div class="json-actions-group">
                     <button type="button" class="btn btn-ghost btn-sm" id="loadSampleJsonBtn">Load Sample</button>
                     <button type="button" class="btn btn-ghost btn-sm" id="formatJsonBtn">Format</button>
-                    <button type="button" class="btn btn-ghost btn-sm" id="clearJsonBtn">Clear</button>
-                    <button type="button" class="btn btn-primary btn-sm" id="applyJsonBtn">Apply JSON</button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="clearJsonBtn" ${state.rawJson ? '' : 'disabled'}>Clear</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="applyJsonBtn" ${!state.rawJson.trim() || state.parseErrors.length > 0 ? 'disabled' : ''}>Apply JSON</button>
                   </div>
                 </div>
                 <label class="field">
@@ -2301,13 +2303,17 @@
                 </label>
                 <div id="jsonValidationBox">
                   ${
-                    state.parseErrors.length > 0
+                    !state.rawJson.trim()
+                      ? `<p class="muted" style="margin-top:0.75rem;">Editor cleared. Paste quiz JSON, then click Apply JSON.</p>`
+                      : state.parseErrors.length > 0
                       ? `<div class="alert alert-danger" style="margin-top:0.75rem;">
                            <div><strong>JSON Validation Issues:</strong><ul style="margin:0.35rem 0 0 1.2rem;">${state.parseErrors
                              .map((err) => `<li>${escapeHtml(err)}</li>`)
                              .join('')}</ul></div>
                          </div>`
-                      : `<div class="alert alert-success" style="margin-top:0.75rem;"><span>Valid JSON loaded (${state.draft.questions.length} questions, ${totalMarks} total marks).</span></div>`
+                      : state.jsonApplied
+                        ? `<div class="alert alert-success" style="margin-top:0.75rem;"><span>Valid JSON loaded (${state.draft.questions.length} questions, ${totalMarks} total marks).</span></div>`
+                        : `<p class="muted" style="margin-top:0.75rem;">JSON is valid. Click Apply JSON to load it into the quiz settings.</p>`
                   }
                 </div>
               </section>
@@ -2349,8 +2355,8 @@
                     : ''
                 }
                 <div class="publish-footer">
-                  <button type="button" class="btn btn-primary btn-lg" id="publishQuizBtn" ${state.parseErrors.length > 0 ? 'disabled' : ''}>
-                    ${state.editingQuizId ? 'Update Published Quiz in Firebase' : 'Publish Quiz to Firebase'}
+                  <button type="button" class="btn btn-primary btn-lg" id="publishQuizBtn" ${state.publishBusy || !state.jsonApplied || !state.rawJson.trim() || state.parseErrors.length > 0 ? 'disabled' : ''}>
+                    ${state.publishBusy ? 'Publishing to Firebase...' : state.editingQuizId ? 'Update Published Quiz in Firebase' : 'Publish Quiz to Firebase'}
                   </button>
                 </div>
               </section>
@@ -2446,6 +2452,130 @@ container.innerHTML = `
             ${tabBody}
           </div>
         `;
+
+const jsonTextarea = container.querySelector('#rawJsonTextarea');
+const renderJsonValidation = () => {
+  const validationBox = container.querySelector('#jsonValidationBox');
+  if (!validationBox) return;
+
+  if (!state.rawJson.trim()) {
+    validationBox.innerHTML = '<p class="muted" style="margin-top:0.75rem;">Editor cleared. Paste quiz JSON, then click Apply JSON.</p>';
+  } else if (state.parseErrors.length > 0) {
+    validationBox.innerHTML = `<div class="alert alert-danger" style="margin-top:0.75rem;"><div><strong>JSON Validation Issues:</strong><ul style="margin:0.35rem 0 0 1.2rem;">${state.parseErrors.map((err) => `<li>${escapeHtml(err)}</li>`).join('')}</ul></div></div>`;
+  } else if (!state.jsonApplied) {
+    validationBox.innerHTML = '<p class="muted" style="margin-top:0.75rem;">JSON is valid. Click Apply JSON to load it into the quiz settings.</p>';
+  } else {
+    const totalMarks = state.draft.questions.reduce((sum, question) => sum + Number(question.marks || 0), 0);
+    validationBox.innerHTML = `<div class="alert alert-success" style="margin-top:0.75rem;"><span>Valid JSON loaded (${state.draft.questions.length} questions, ${totalMarks} total marks).</span></div>`;
+  }
+
+  const applyButton = container.querySelector('#applyJsonBtn');
+  if (applyButton) applyButton.disabled = !state.rawJson.trim() || state.parseErrors.length > 0;
+  const clearButton = container.querySelector('#clearJsonBtn');
+  if (clearButton) clearButton.disabled = !state.rawJson;
+  const publishButton = container.querySelector('#publishQuizBtn');
+  if (publishButton) {
+    publishButton.disabled = state.publishBusy || !state.jsonApplied || !state.rawJson.trim() || state.parseErrors.length > 0;
+  }
+};
+
+jsonTextarea?.addEventListener('input', (event) => {
+  state.rawJson = event.currentTarget.value;
+  state.jsonApplied = false;
+  state.publishMsg = null;
+  state.parseErrors = state.rawJson.trim() ? parseQuizJson(state.rawJson).errors : [];
+  renderJsonValidation();
+});
+
+container.querySelector('#clearJsonBtn')?.addEventListener('click', () => {
+  state.rawJson = '';
+  state.jsonApplied = false;
+  state.editingQuizId = null;
+  state.parseErrors = [];
+  state.publishMsg = null;
+  render();
+});
+
+container.querySelector('#applyJsonBtn')?.addEventListener('click', () => {
+  const rawJson = jsonTextarea?.value || '';
+  state.rawJson = rawJson;
+  const result = parseQuizJson(rawJson);
+  state.parseErrors = result.errors;
+
+  if (result.errors.length > 0 || !result.draft) {
+    state.jsonApplied = false;
+  } else {
+    state.draft = result.draft;
+    state.jsonApplied = true;
+    state.publishMsg = null;
+  }
+  render();
+});
+
+container.querySelector('#publishQuizBtn')?.addEventListener('click', async () => {
+  if (state.publishBusy) return;
+  if (!state.jsonApplied || !state.rawJson.trim() || state.parseErrors.length > 0) {
+    state.publishMsg = {
+      type: 'error',
+      text: 'Enter valid quiz JSON and click Apply JSON before publishing.',
+    };
+    render();
+    return;
+  }
+
+  const draft = state.draft;
+  if (draft.timerMinutes === 0 && draft.timerSeconds === 0) {
+    state.publishMsg = { type: 'error', text: 'Timer must be greater than 0 seconds.' };
+    render();
+    return;
+  }
+
+  const now = Date.now();
+  const totalMarks = draft.questions.reduce((sum, question) => sum + Number(question.marks || 0), 0);
+  const subjectSlug = draft.subject.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
+  const id = state.editingQuizId || `${subjectSlug || 'quiz'}-${now.toString(36)}`;
+  const existingQuiz = state.quizzes.find((quiz) => quiz.id === id);
+  const quiz = {
+    id,
+    title: draft.title.trim() || 'Untitled Examination',
+    subject: draft.subject.trim() || 'General',
+    timerMinutes: Math.max(0, Math.floor(draft.timerMinutes)),
+    timerSeconds: Math.max(0, Math.min(59, draft.timerSeconds)),
+    totalMarks: Number(totalMarks.toFixed(2)),
+    isActive: true,
+    accessCode: (draft.accessCode || '').trim(),
+    strictWindowSwitch: draft.strictWindowSwitch,
+    strictScreenshotBlock: draft.strictScreenshotBlock,
+    shuffleQuestions: draft.shuffleQuestions,
+    createdAt: existingQuiz?.createdAt || now,
+    updatedAt: now,
+    questions: draft.questions.map((question, index) => ({
+      ...question,
+      id: question.id || `q_${index + 1}`,
+      marks: Number(question.marks) > 0 ? Number(question.marks) : 1,
+    })),
+  };
+
+  state.publishBusy = true;
+  render();
+  try {
+    await set(ref(db, `quizzes/${quiz.id}`), quiz);
+    state.publishMsg = {
+      type: 'success',
+      text: `Published "${quiz.title}" (${quiz.subject}) with ${quiz.questions.length} questions and ${quiz.totalMarks} total marks to Firebase RTDB.`,
+    };
+    state.selectedResultsQuizId = quiz.id;
+    state.editingQuizId = null;
+  } catch (error) {
+    state.publishMsg = {
+      type: 'error',
+      text: error instanceof Error ? error.message : 'Failed to publish quiz to Firebase Realtime Database.',
+    };
+  } finally {
+    state.publishBusy = false;
+  }
+  render();
+});
 
 // Tab switching
 container.querySelectorAll('[data-admin-tab]').forEach((btn) => {
