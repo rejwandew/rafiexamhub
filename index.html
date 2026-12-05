@@ -184,6 +184,15 @@
       .nav-item-icon {
         display: none;
       }
+      .admin-menu-group {
+        display: contents;
+      }
+      .admin-menu-subnav {
+        display: none;
+      }
+      .admin-menu-chevron {
+        display: none;
+      }
       .google-btn {
         display: inline-flex;
         align-items: center;
@@ -481,6 +490,59 @@
       }
       .exam-search-empty .btn {
         margin-top: 0.35rem;
+      }
+      .hub-exam-list {
+        display: grid;
+        gap: 0.6rem;
+        margin: 0.85rem 0 1.4rem;
+      }
+      .hub-exam-option {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        width: 100%;
+        padding: 0.9rem 1rem;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--bg-card);
+        color: var(--text);
+        text-align: left;
+        cursor: pointer;
+        transition: border-color 0.16s ease, background 0.16s ease;
+      }
+      .hub-exam-option:hover {
+        border-color: #818cf8;
+        background: rgba(99, 102, 241, 0.08);
+      }
+      .hub-exam-info {
+        display: grid;
+        gap: 0.2rem;
+        min-width: 0;
+      }
+      .hub-exam-subject {
+        color: #a5b4fc;
+        font-size: 0.7rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .hub-exam-title {
+        overflow-wrap: anywhere;
+        font-size: 0.92rem;
+      }
+      .hub-exam-meta {
+        color: var(--text-muted);
+        font-size: 0.76rem;
+      }
+      .hub-exam-action {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 0.3rem;
+        color: #a5b4fc;
+        font-size: 0.8rem;
+        font-weight: 700;
       }
       .field {
         display: flex;
@@ -1436,6 +1498,59 @@
         .role-btn:hover {
           background-color: rgba(255, 255, 255, 0.06);
         }
+        .admin-menu-group {
+          display: block;
+          width: 100%;
+        }
+        .admin-menu-chevron {
+          display: inline-flex;
+          flex: 0 0 auto;
+          margin-left: auto;
+          color: #94a3b8;
+          transition: transform 0.18s ease;
+        }
+        .admin-menu-group.expanded .admin-menu-chevron {
+          transform: rotate(180deg);
+        }
+        .admin-menu-subnav {
+          display: none;
+          gap: 0.25rem;
+          margin: 0.4rem 0 0.2rem 1.1rem;
+          padding-left: 0.8rem;
+          border-left: 1px solid var(--border-strong);
+        }
+        .admin-menu-group.expanded .admin-menu-subnav {
+          display: grid;
+        }
+        .admin-menu-link {
+          display: flex;
+          align-items: center;
+          width: 100%;
+          min-height: 42px;
+          padding: 0.55rem 0.7rem;
+          border: 1px solid transparent;
+          border-radius: 9px;
+          background: transparent;
+          color: var(--text-muted);
+          font: inherit;
+          font-size: 0.84rem;
+          text-align: left;
+          cursor: pointer;
+          transition: background 0.16s ease, color 0.16s ease;
+        }
+        .admin-menu-link:hover {
+          background: rgba(255, 255, 255, 0.06);
+          color: var(--text);
+        }
+        .admin-menu-link.active {
+          border-color: rgba(129, 140, 248, 0.24);
+          background: rgba(99, 102, 241, 0.15);
+          color: #c7d2fe;
+          font-weight: 700;
+        }
+        .portal-shell > .admin-subnav {
+          display: none;
+        }
         .student-results-wrap {
           overflow: visible;
         }
@@ -1849,13 +1964,24 @@
               </svg>
               My Exam Hub
             </button>
-            <button type="button" class="role-btn" id="navAdminBtn">
-              <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"></path>
-                <path d="m9 12 2 2 4-4"></path>
-              </svg>
-              Teacher / Admin Studio
-            </button>
+            <div class="admin-menu-group" id="adminMenuGroup">
+              <button type="button" class="role-btn" id="navAdminBtn" aria-controls="mobileAdminSubnav" aria-expanded="false">
+                <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"></path>
+                  <path d="m9 12 2 2 4-4"></path>
+                </svg>
+                <span>Teacher / Admin Studio</span>
+                <svg class="admin-menu-chevron" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6"></path>
+                </svg>
+              </button>
+              <div class="admin-menu-subnav" id="mobileAdminSubnav">
+                <button type="button" class="admin-menu-link" data-mobile-admin-tab="create">JSON Quiz Studio</button>
+                <button type="button" class="admin-menu-link" data-mobile-admin-tab="manage">Published Quizzes</button>
+                <button type="button" class="admin-menu-link" data-mobile-admin-tab="results">Live Results</button>
+                <button type="button" class="admin-menu-link" data-mobile-admin-tab="search">Find Student Results</button>
+              </div>
+            </div>
           </nav>
           <div id="authHeaderSlot"></div>
         </div>
@@ -1972,6 +2098,8 @@
         studentHubExams: [],
         studentHubResults: [],
         studentHubReview: null,
+        studentHubExamSearchQuery: '',
+        studentHubSearchQuery: '',
         selectedQuizId: '',
         studentName: '',
         studentId: '',
@@ -2010,8 +2138,12 @@
         publishMsg: null,
         quizTextCleanupBusy: false,
         quizTextCleanupMsg: null,
+        quizDeleteBusyId: '',
+        quizDeleteMsg: null,
         bulkMarks: 2,
         selectedResultsQuizId: '',
+        adminManageSearchQuery: '',
+        adminResultsSearchQuery: '',
         adminSearchQuery: '',
         submissions: [],
       };
@@ -2888,11 +3020,80 @@
         }
       }
 
+      function renderExamSearchPanel(inputId, query, matchCount, totalCount, eyebrow) {
+        const countLabel = totalCount === matchCount
+          ? `${totalCount} ${totalCount === 1 ? 'exam' : 'exams'}`
+          : `${matchCount} of ${totalCount} exams`;
+        return `
+          <section class="exam-finder" aria-label="${escapeHtml(eyebrow)}">
+            <div class="exam-finder-header">
+              <div>
+                <span class="exam-finder-eyebrow">${escapeHtml(eyebrow)}</span>
+                <h3 class="exam-finder-title">Find by subject or exam</h3>
+              </div>
+              <span class="exam-finder-count">${countLabel}</span>
+            </div>
+            <div class="exam-search-control">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-4-4"></path>
+              </svg>
+              <input
+                type="search"
+                id="${inputId}"
+                value="${escapeHtml(query)}"
+                placeholder="Search by subject or exam name"
+                aria-label="Search by subject or exam name"
+                autocomplete="off"
+              />
+              ${query ? `<button type="button" class="exam-search-clear" id="${inputId}Clear" aria-label="Clear search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"></path></svg></button>` : ''}
+            </div>
+            <p class="exam-search-hint">Search using a subject name or exam title.</p>
+          </section>`;
+      }
+
+      function bindPortalSearchInput(inputId, stateKey, rerender) {
+        document.getElementById(inputId)?.addEventListener('input', (event) => {
+          const input = event.currentTarget;
+          const cursorPosition = input.selectionStart;
+          state[stateKey] = input.value;
+          rerender();
+          const updatedInput = document.getElementById(inputId);
+          updatedInput?.focus();
+          updatedInput?.setSelectionRange(cursorPosition, cursorPosition);
+        });
+        document.getElementById(`${inputId}Clear`)?.addEventListener('click', () => {
+          state[stateKey] = '';
+          rerender();
+          document.getElementById(inputId)?.focus();
+        });
+      }
+
       function renderStudentHub(container) {
         const results = state.studentHubResults || [];
-        const rows = results
+        const activeQuizzes = (state.quizzes || []).filter((quiz) => quiz.isActive);
+        const examQuery = state.studentHubExamSearchQuery.trim().toLowerCase();
+        const matchingActiveQuizzes = activeQuizzes.filter((quiz) =>
+          `${quiz.subject || ''} ${quiz.title || ''}`.toLowerCase().includes(examQuery)
+        );
+        const query = state.studentHubSearchQuery.trim().toLowerCase();
+        const matchingResults = results
+          .map((submission, index) => ({ submission, index }))
+          .filter(({ submission }) =>
+            `${submission.subject || ''} ${submission.quizTitle || ''}`.toLowerCase().includes(query)
+          );
+        const availableExamCards = matchingActiveQuizzes.map((quiz) => `
+          <button type="button" class="hub-exam-option" data-hub-exam-id="${escapeHtml(quiz.id)}">
+            <span class="hub-exam-info">
+              <span class="hub-exam-subject">${escapeHtml(quiz.subject || 'Other subjects')}</span>
+              <strong class="hub-exam-title">${escapeHtml(quiz.title)}</strong>
+              <span class="hub-exam-meta">${quiz.questions.length} questions · ${quiz.totalMarks} marks · ${quiz.timerMinutes} min</span>
+            </span>
+            <span class="hub-exam-action">Take exam <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></span>
+          </button>`).join('');
+        const rows = matchingResults
           .map(
-            (s, index) => `
+            ({ submission: s, index }) => `
             <tr>
               <td data-label="Exam"><strong>${escapeHtml(s.quizTitle)}</strong><div class="muted">${escapeHtml(s.subject)}</div></td>
               <td data-label="Score"><strong>${s.score} / ${s.totalMarks}</strong></td>
@@ -2927,10 +3128,26 @@
                 </div>
                 <button type="button" class="btn btn-primary btn-sm" id="hubTakeExamBtn">Take an Exam -&gt;</button>
               </div>
+              <section aria-labelledby="hub-exams-heading">
+                <h3 id="hub-exams-heading">Available Exams</h3>
+                ${renderExamSearchPanel('studentHubExamSearch', state.studentHubExamSearchQuery, matchingActiveQuizzes.length, activeQuizzes.length, 'Exam library')}
+                ${
+                  state.loadingQuizzes
+                    ? `<div class="empty-state"><p>Loading available exams...</p></div>`
+                    : activeQuizzes.length === 0
+                      ? `<div class="empty-state"><p class="muted">No active exams are available right now.</p></div>`
+                      : matchingActiveQuizzes.length === 0
+                        ? `<div class="exam-search-empty"><h3>No matching exams</h3><p class="muted">Try another subject or exam title.</p></div>`
+                        : `<div class="hub-exam-list">${availableExamCards}</div>`
+                }
+              </section>
               <h3>My Results</h3>
+              ${results.length > 0 ? renderExamSearchPanel('studentHubSearch', state.studentHubSearchQuery, matchingResults.length, results.length, 'My exam results') : ''}
               ${
                 results.length === 0
                   ? `<div class="empty-state"><p class="muted">No results yet - take your first exam.</p></div>`
+                  : matchingResults.length === 0
+                    ? `<div class="empty-state"><p class="muted">No exam results match "${escapeHtml(state.studentHubSearchQuery)}".</p></div>`
                   : `<div class="table-wrap student-results-wrap"><table class="results-table student-results-table">
                       <thead><tr><th>Exam</th><th>Score</th><th>%</th><th>Time</th><th>Trigger</th><th>Violations</th><th>Submitted</th><th>Review</th></tr></thead>
                       <tbody>${rows}</tbody>
@@ -2940,6 +3157,16 @@
             }
           </div>
         `;
+        bindPortalSearchInput('studentHubExamSearch', 'studentHubExamSearchQuery', () => renderStudentHub(container));
+        bindPortalSearchInput('studentHubSearch', 'studentHubSearchQuery', () => renderStudentHub(container));
+        container.querySelectorAll('[data-hub-exam-id]').forEach((button) => {
+          button.addEventListener('click', () => {
+            state.selectedQuizId = button.getAttribute('data-hub-exam-id') || '';
+            state.studentQuizSearchQuery = '';
+            state.studentTab = 'exam';
+            render();
+          });
+        });
         document.getElementById('hubTakeExamBtn')?.addEventListener('click', () => {
           state.studentTab = 'exam';
           render();
@@ -3372,11 +3599,17 @@
             </div>
           `;
         } else if (state.adminTab === 'manage') {
+          const manageSearchQuery = (state.adminManageSearchQuery || '').trim().toLowerCase();
+          const matchingManageQuizzes = state.quizzes.filter((quiz) =>
+            `${quiz.subject || ''} ${quiz.title || ''}`.toLowerCase().includes(manageSearchQuery)
+          );
           const listHtml =
             state.quizzes.length === 0
               ? `<p class="muted">No quizzes published yet. Import a JSON quiz in the Studio tab.</p>`
-              : `<div class="quiz-manage-list">
-                   ${state.quizzes
+              : matchingManageQuizzes.length === 0
+                ? `<div class="empty-state"><p class="muted">No published exams match "${escapeHtml(state.adminManageSearchQuery)}".</p></div>`
+                : `<div class="quiz-manage-list">
+                   ${matchingManageQuizzes
                      .map(
                        (q) => `
                        <div class="quiz-manage-row">
@@ -3392,7 +3625,9 @@
                            <button type="button" class="btn btn-ghost btn-sm" data-toggle-quiz="${escapeHtml(q.id)}">${q.isActive ? 'Deactivate' : 'Activate'}</button>
                            <button type="button" class="btn btn-secondary btn-sm" data-edit-quiz="${escapeHtml(q.id)}">Edit</button>
                            <button type="button" class="btn btn-ghost btn-sm" data-results-quiz="${escapeHtml(q.id)}">Results</button>
-                           <button type="button" class="btn btn-danger btn-sm" data-delete-quiz="${escapeHtml(q.id)}">Delete</button>
+                           <button type="button" class="btn btn-danger btn-sm" data-delete-quiz="${escapeHtml(q.id)}" ${state.quizDeleteBusyId ? 'disabled' : ''}>
+                             ${state.quizDeleteBusyId === q.id ? 'Deleting...' : 'Delete'}
+                           </button>
                          </div>
                        </div>`
                      )
@@ -3409,16 +3644,32 @@
                   ${state.quizTextCleanupBusy ? 'Cleaning quiz languages...' : 'Keep English and Bangla only'}
                 </button>
               </div>
+              ${state.quizzes.length > 0 ? renderExamSearchPanel('adminManageSearch', state.adminManageSearchQuery, matchingManageQuizzes.length, state.quizzes.length, 'Published exams') : ''}
               ${
                 state.quizTextCleanupMsg
                   ? `<div class="alert ${state.quizTextCleanupMsg.type === 'success' ? 'alert-success' : 'alert-danger'}" style="margin-bottom:1rem;"><span>${escapeHtml(state.quizTextCleanupMsg.text)}</span></div>`
                   : ''
               }
+              ${
+                state.quizDeleteMsg
+                  ? `<div class="alert ${state.quizDeleteMsg.type === 'success' ? 'alert-success' : 'alert-danger'}" style="margin-bottom:1rem;"><span>${escapeHtml(state.quizDeleteMsg.text)}</span></div>`
+                  : ''
+              }
               ${listHtml}
             </section>`;
         } else if (state.adminTab === 'results') {
-          if (!state.selectedResultsQuizId && state.quizzes.length > 0) {
-            state.selectedResultsQuizId = state.quizzes[0].id;
+          const resultsSearchQuery = (state.adminResultsSearchQuery || '').trim().toLowerCase();
+          const matchingResultQuizzes = state.quizzes.filter((quiz) =>
+            `${quiz.subject || ''} ${quiz.title || ''}`.toLowerCase().includes(resultsSearchQuery)
+          );
+          const selectedResultsQuizMatches = matchingResultQuizzes.some(
+            (quiz) => quiz.id === state.selectedResultsQuizId
+          );
+          if (matchingResultQuizzes.length === 0 && state.selectedResultsQuizId) {
+            state.selectedResultsQuizId = '';
+            subscribeQuizResults();
+          } else if (matchingResultQuizzes.length > 0 && !selectedResultsQuizMatches) {
+            state.selectedResultsQuizId = matchingResultQuizzes[0].id;
             subscribeQuizResults();
           }
           const rowsHtml = state.submissions
@@ -3441,14 +3692,19 @@
               <div class="card-head">
                 <div><h3>Live Proctored Submissions</h3><p class="muted">Synced in real time from Firebase Realtime Database.</p></div>
                 <div class="row-actions">
-                  <select id="resultsQuizSelect">
-                    ${state.quizzes.map((q) => `<option value="${escapeHtml(q.id)}" ${q.id === state.selectedResultsQuizId ? 'selected' : ''}>[${escapeHtml(q.subject)}] ${escapeHtml(q.title)}</option>`).join('')}
-                  </select>
-                  <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn" ${state.submissions.length === 0 ? 'disabled' : ''}>Export CSV</button>
+                  ${matchingResultQuizzes.length > 0 ? `<select id="resultsQuizSelect">
+                    ${matchingResultQuizzes.map((q) => `<option value="${escapeHtml(q.id)}" ${q.id === state.selectedResultsQuizId ? 'selected' : ''}>[${escapeHtml(q.subject)}] ${escapeHtml(q.title)}</option>`).join('')}
+                  </select>` : ''}
+                  <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn" ${state.submissions.length === 0 || matchingResultQuizzes.length === 0 ? 'disabled' : ''}>Export CSV</button>
                 </div>
               </div>
+              ${state.quizzes.length > 0 ? renderExamSearchPanel('adminResultsSearch', state.adminResultsSearchQuery, matchingResultQuizzes.length, state.quizzes.length, 'Live exam results') : ''}
               ${
-                state.submissions.length === 0
+                state.quizzes.length === 0
+                  ? `<div class="empty-state"><p class="muted">No quizzes are available to review yet.</p></div>`
+                  : matchingResultQuizzes.length === 0
+                  ? `<div class="empty-state"><p class="muted">No exams match "${escapeHtml(state.adminResultsSearchQuery)}".</p></div>`
+                  : state.submissions.length === 0
                   ? `<div class="empty-state"><p class="muted">No student submissions recorded for this exam yet.</p></div>`
                   : `<div class="table-wrap"><table class="results-table"><thead><tr><th>Student</th><th>Score</th><th>Time</th><th>Trigger</th><th>Violations</th><th>Submitted</th><th>Action</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
               }
@@ -3458,9 +3714,9 @@
           tabBody = `
             <section class="card">
               <h3>Find a Student's Results</h3>
-              <p class="muted">Search across ALL exams by student name, email, or student ID.</p>
+              <p class="muted">Search across all exams by student name, email, ID, subject, or exam title.</p>
               <form id="adminSearchForm" class="row-actions" style="margin-top:0.75rem;">
-                <input type="search" id="adminSearchInput" style="flex:1;" placeholder="Search by name, email address, or student ID..." value="${escapeHtml(state.adminSearchQuery || '')}" />
+                <input type="search" id="adminSearchInput" style="flex:1;" placeholder="Search students, subjects, or exam names..." value="${escapeHtml(state.adminSearchQuery || '')}" />
                 <button type="submit" class="btn btn-primary btn-sm">Search Results</button>
               </form>
               ${adminSearchResultsHtml()}
@@ -3479,6 +3735,43 @@ container.innerHTML = `
             ${tabBody}
           </div>
         `;
+bindPortalSearchInput('adminManageSearch', 'adminManageSearchQuery', () => render());
+bindPortalSearchInput('adminResultsSearch', 'adminResultsSearchQuery', () => render());
+
+container.querySelectorAll('[data-delete-quiz]').forEach((button) => {
+  button.addEventListener('click', async () => {
+    const quizId = button.getAttribute('data-delete-quiz');
+    const quiz = state.quizzes.find((item) => item.id === quizId);
+    if (!quizId || !quiz || state.quizDeleteBusyId || !state.isAdmin) return;
+
+    const confirmed = window.confirm(
+      `Permanently delete "${quiz.title}" from Published Quizzes? Its student submissions and attempt history will be kept. This action cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    state.quizDeleteBusyId = quizId;
+    state.quizDeleteMsg = null;
+    render();
+    try {
+      await remove(ref(db, `quizzes/${quizId}`));
+      state.quizDeleteMsg = {
+        type: 'success',
+        text: `"${quiz.title}" was permanently deleted from Published Quizzes. Student submissions and attempt history were kept.`,
+      };
+    } catch (error) {
+      state.quizDeleteMsg = {
+        type: 'error',
+        text:
+          error instanceof Error
+            ? `Could not delete "${quiz.title}": ${error.message}`
+            : `Could not delete "${quiz.title}" from Firebase Realtime Database.`,
+      };
+    } finally {
+      state.quizDeleteBusyId = '';
+      render();
+    }
+  });
+});
 
 const jsonTextarea = container.querySelector('#rawJsonTextarea');
 container.querySelector('#cleanQuizTextBtn')?.addEventListener('click', async () => {
@@ -3724,7 +4017,9 @@ document.getElementById('adminSearchForm')?.addEventListener('submit', async (e)
       .filter((s) =>
         String(s.studentName || '').toLowerCase().includes(q) ||
         String(s.studentEmail || '').toLowerCase().includes(q) ||
-        String(s.studentId || '').toLowerCase().includes(q))
+        String(s.studentId || '').toLowerCase().includes(q) ||
+        String(s.subject || '').toLowerCase().includes(q) ||
+        String(s.quizTitle || '').toLowerCase().includes(q))
       .sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
   } catch {
     state.adminSearchResults = [];
@@ -3808,6 +4103,8 @@ function setMobileMenuOpen(isOpen) {
   const toggle = document.getElementById('navMenuToggle');
   const menu = document.getElementById('navMenu');
   const backdrop = document.getElementById('navMenuBackdrop');
+  const adminGroup = document.getElementById('adminMenuGroup');
+  const adminToggle = document.getElementById('navAdminBtn');
   if (!toggle || !menu || !backdrop) return;
   menu.classList.toggle('menu-open', isOpen);
   menu.setAttribute('aria-hidden', String(!isOpen && window.innerWidth <= 720));
@@ -3816,6 +4113,11 @@ function setMobileMenuOpen(isOpen) {
   document.body.classList.toggle('mobile-menu-open', isOpen);
   toggle.setAttribute('aria-expanded', String(isOpen));
   toggle.setAttribute('aria-label', isOpen ? 'Close navigation menu' : 'Open navigation menu');
+  if (adminGroup && adminToggle) {
+    const adminMenuExpanded = isOpen && state.role === 'admin';
+    adminGroup.classList.toggle('expanded', adminMenuExpanded);
+    adminToggle.setAttribute('aria-expanded', String(adminMenuExpanded));
+  }
   if (isOpen) {
     window.requestAnimationFrame(() => document.getElementById('navMenuClose')?.focus());
   }
@@ -3879,6 +4181,12 @@ function renderAuthHeader() {
         document.getElementById('navStudentBtn').classList.toggle('active', state.role === 'student' && state.studentTab === 'exam');
         document.getElementById('navHubBtn').classList.toggle('active', state.role === 'student' && state.studentTab === 'hub');
         adminBtn.classList.toggle('active', state.role === 'admin');
+        document.querySelectorAll('[data-mobile-admin-tab]').forEach((button) => {
+          button.classList.toggle(
+            'active',
+            state.role === 'admin' && button.getAttribute('data-mobile-admin-tab') === state.adminTab
+          );
+        });
         if (state.role === 'student') {
           if (state.studentTab === 'hub') {
             loadMyResults().then(() => renderStudentHub(main));
@@ -3983,10 +4291,25 @@ document.getElementById('navHubBtn').addEventListener('click', () => {
   render();
 });
 document.getElementById('navAdminBtn').addEventListener('click', () => {
+  if (window.innerWidth <= 720) {
+    const group = document.getElementById('adminMenuGroup');
+    const expanded = group.classList.toggle('expanded');
+    document.getElementById('navAdminBtn').setAttribute('aria-expanded', String(expanded));
+    return;
+  }
   setMobileMenuOpen(false);
   state.role = 'admin';
   if (state.adminTab === 'results') subscribeQuizResults();
   render();
+});
+document.querySelectorAll('[data-mobile-admin-tab]').forEach((button) => {
+  button.addEventListener('click', () => {
+    state.role = 'admin';
+    state.adminTab = button.getAttribute('data-mobile-admin-tab');
+    if (state.adminTab === 'results') subscribeQuizResults();
+    setMobileMenuOpen(false);
+    render();
+  });
 });
 document.getElementById('navMenuToggle').addEventListener('click', () => {
   const isOpen = document.getElementById('navMenuToggle').getAttribute('aria-expanded') === 'true';

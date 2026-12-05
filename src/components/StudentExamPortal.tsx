@@ -102,6 +102,8 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   const [studentEmail] = useState(() => user.email.toLowerCase());
   const [accessCodeInput, setAccessCodeInput] = useState('');
   const [myResults, setMyResults] = useState<StudentSubmission[]>([]);
+  const [hubExamSearch, setHubExamSearch] = useState('');
+  const [myResultsSearch, setMyResultsSearch] = useState('');
   const [resultsLoading, setResultsLoading] = useState(true);
   const [gateError, setGateError] = useState<string | null>(null);
   const [startingExam, setStartingExam] = useState(false);
@@ -155,6 +157,18 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       null,
     [matchingQuizzes, selectedQuizId]
   );
+  const filteredMyResults = useMemo(() => {
+    const query = myResultsSearch.trim().toLowerCase();
+    return myResults.filter((result) =>
+      `${result.subject} ${result.quizTitle}`.toLowerCase().includes(query)
+    );
+  }, [myResults, myResultsSearch]);
+  const hubMatchingQuizzes = useMemo(() => {
+    const query = hubExamSearch.trim().toLowerCase();
+    return activeQuizzes.filter((quiz) =>
+      `${quiz.subject} ${quiz.title}`.toLowerCase().includes(query)
+    );
+  }, [activeQuizzes, hubExamSearch]);
 
   const appendViolation = useCallback((event: ViolationEvent) => {
     violationsRef.current = [...violationsRef.current, event];
@@ -832,7 +846,129 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             </div>
           )}
 
+          <section aria-labelledby="hub-exams-heading">
+            <h3 id="hub-exams-heading">Available Exams</h3>
+            <section className="exam-finder" aria-label="Search available exams">
+              <div className="exam-finder-header">
+                <div>
+                  <span className="exam-finder-eyebrow">Exam library</span>
+                  <h3 className="exam-finder-title">Find an exam</h3>
+                </div>
+                <span className="exam-finder-count">
+                  {loadingQuizzes
+                    ? 'Loading'
+                    : `${hubMatchingQuizzes.length} of ${activeQuizzes.length}`}
+                </span>
+              </div>
+              <div className="exam-search-control">
+                <Search size={18} aria-hidden="true" />
+                <input
+                  type="search"
+                  value={hubExamSearch}
+                  onChange={(e) => setHubExamSearch(e.target.value)}
+                  placeholder="Search by subject or exam name"
+                  aria-label="Search available exams by subject or exam name"
+                  autoComplete="off"
+                />
+                {hubExamSearch && (
+                  <button
+                    type="button"
+                    className="exam-search-clear"
+                    aria-label="Clear available exams search"
+                    onClick={() => setHubExamSearch('')}
+                  >
+                    <X size={17} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <p className="exam-search-hint">
+                Search active exams by subject or exam title.
+              </p>
+            </section>
+            {loadingQuizzes ? (
+              <div className="empty-state">
+                <Sparkles size={22} />
+                <p>Loading available exams...</p>
+              </div>
+            ) : activeQuizzes.length === 0 ? (
+              <div className="empty-state">
+                <Lock size={22} />
+                <p className="muted">No active exams are available right now.</p>
+              </div>
+            ) : hubMatchingQuizzes.length === 0 ? (
+              <div className="exam-search-empty">
+                <h3>No matching exams</h3>
+                <p className="muted">Try another subject or exam title.</p>
+              </div>
+            ) : (
+              <div className="hub-exam-list">
+                {hubMatchingQuizzes.map((quiz) => (
+                  <button
+                    key={quiz.id}
+                    type="button"
+                    className="hub-exam-option"
+                    onClick={() => {
+                      setSelectedQuizId(quiz.id);
+                      setExamSearchQuery('');
+                      setReviewOnly(false);
+                      setStage('select');
+                    }}
+                  >
+                    <span className="hub-exam-info">
+                      <span className="hub-exam-subject">{quiz.subject}</span>
+                      <strong className="hub-exam-title">{quiz.title}</strong>
+                      <span className="hub-exam-meta">
+                        {quiz.questions.length} questions · {quiz.totalMarks} marks ·{' '}
+                        {quiz.timerMinutes} min
+                      </span>
+                    </span>
+                    <span className="hub-exam-action">
+                      Take exam <ArrowRight size={16} aria-hidden="true" />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+
           <h3>My Results</h3>
+          {!resultsLoading && myResults.length > 0 && (
+            <section className="exam-finder" aria-label="Search your exam results">
+              <div className="exam-finder-header">
+                <div>
+                  <span className="exam-finder-eyebrow">My exam results</span>
+                  <h3 className="exam-finder-title">Find by subject or exam</h3>
+                </div>
+                <span className="exam-finder-count">
+                  {filteredMyResults.length} of {myResults.length} results
+                </span>
+              </div>
+              <div className="exam-search-control">
+                <Search size={18} aria-hidden="true" />
+                <input
+                  type="search"
+                  value={myResultsSearch}
+                  onChange={(e) => setMyResultsSearch(e.target.value)}
+                  placeholder="Search by subject or exam name"
+                  aria-label="Search results by subject or exam name"
+                  autoComplete="off"
+                />
+                {myResultsSearch && (
+                  <button
+                    type="button"
+                    className="exam-search-clear"
+                    aria-label="Clear results search"
+                    onClick={() => setMyResultsSearch('')}
+                  >
+                    <X size={17} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <p className="exam-search-hint">
+                Search using a subject name or exam title.
+              </p>
+            </section>
+          )}
           {resultsLoading ? (
             <div className="empty-state">
               <Sparkles size={22} />
@@ -842,6 +978,13 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             <div className="empty-state">
               <CheckCircle2 size={22} />
               <p className="muted">No results yet - take your first exam.</p>
+            </div>
+          ) : filteredMyResults.length === 0 ? (
+            <div className="empty-state">
+              <Search size={22} />
+              <p className="muted">
+                No exam results match "{myResultsSearch}".
+              </p>
             </div>
           ) : (
             <div className="table-wrap">
@@ -859,7 +1002,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {myResults.map((s) => {
+                  {filteredMyResults.map((s) => {
                     const badge = reasonBadgeLabel(s.reason);
                     return (
                       <tr key={`${s.quizId}-${s.id}`}>

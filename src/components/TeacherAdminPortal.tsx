@@ -11,6 +11,7 @@ import {
   Upload,
   Users,
   AlertTriangle,
+  X,
 } from 'lucide-react';
 import {
   deleteQuiz,
@@ -69,10 +70,29 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
   } | null>(null);
   const [bulkMarks, setBulkMarks] = useState<number>(2);
   const [dragOver, setDragOver] = useState(false);
+  const [manageSearchQuery, setManageSearchQuery] = useState('');
+  const [resultsExamQuery, setResultsExamQuery] = useState('');
+  const [deletingQuizId, setDeletingQuizId] = useState('');
+  const [deleteQuizMsg, setDeleteQuizMsg] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   // Results monitoring state
   const [selectedResultsQuizId, setSelectedResultsQuizId] = useState<string>('');
   const [submissions, setSubmissions] = useState<StudentSubmission[]>([]);
+  const matchingManageQuizzes = useMemo(() => {
+    const query = manageSearchQuery.trim().toLowerCase();
+    return quizzes.filter((quiz) =>
+      `${quiz.subject} ${quiz.title}`.toLowerCase().includes(query)
+    );
+  }, [quizzes, manageSearchQuery]);
+  const matchingResultQuizzes = useMemo(() => {
+    const query = resultsExamQuery.trim().toLowerCase();
+    return quizzes.filter((quiz) =>
+      `${quiz.subject} ${quiz.title}`.toLowerCase().includes(query)
+    );
+  }, [quizzes, resultsExamQuery]);
 
   // Cross-exam student result search state
   const [allSubmissions, setAllSubmissions] = useState<StudentSubmission[]>([]);
@@ -81,10 +101,11 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
   const [searchDone, setSearchDone] = useState(false);
 
   useEffect(() => {
-    if (!selectedResultsQuizId && quizzes.length > 0) {
-      setSelectedResultsQuizId(quizzes[0].id);
+    if (!matchingResultQuizzes.some((quiz) => quiz.id === selectedResultsQuizId)) {
+      const nextQuizId = matchingResultQuizzes[0]?.id || '';
+      if (nextQuizId !== selectedResultsQuizId) setSelectedResultsQuizId(nextQuizId);
     }
-  }, [quizzes, selectedResultsQuizId]);
+  }, [matchingResultQuizzes, selectedResultsQuizId]);
 
   useEffect(() => {
     if (!selectedResultsQuizId) {
@@ -116,7 +137,9 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
           (s) =>
             (s.studentName || '').toLowerCase().includes(q) ||
             (s.studentEmail || '').toLowerCase().includes(q) ||
-            (s.studentId || '').toLowerCase().includes(q)
+            (s.studentId || '').toLowerCase().includes(q) ||
+            (s.subject || '').toLowerCase().includes(q) ||
+            (s.quizTitle || '').toLowerCase().includes(q)
         )
       );
     } catch {
@@ -266,6 +289,34 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
       });
     } finally {
       setPublishBusy(false);
+    }
+  };
+
+  const handleDeleteQuiz = async (quiz: QuizDefinition) => {
+    if (deletingQuizId) return;
+    const confirmed = window.confirm(
+      `Permanently delete "${quiz.title}" from Published Quizzes? Its student submissions and attempt history will be kept. This action cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setDeleteQuizMsg(null);
+    setDeletingQuizId(quiz.id);
+    try {
+      await deleteQuiz(quiz.id);
+      setDeleteQuizMsg({
+        type: 'success',
+        text: `"${quiz.title}" was permanently deleted from Published Quizzes. Student submissions and attempt history were kept.`,
+      });
+    } catch (error) {
+      setDeleteQuizMsg({
+        type: 'error',
+        text:
+          error instanceof Error
+            ? `Could not delete "${quiz.title}": ${error.message}`
+            : `Could not delete "${quiz.title}" from Firebase Realtime Database.`,
+      });
+    } finally {
+      setDeletingQuizId('');
     }
   };
 
@@ -757,14 +808,74 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
 
       {tab === 'manage' && (
         <section className="card">
-          <h3>Published Examinations in Firebase Realtime Database</h3>
+          <div className="card-head">
+            <div>
+              <h3>Published Examinations in Firebase Realtime Database</h3>
+              <p className="muted">Search published exams by subject or title.</p>
+            </div>
+          </div>
+          {quizzes.length > 0 && (
+            <section className="exam-finder" aria-label="Search published exams">
+              <div className="exam-finder-header">
+                <div>
+                  <span className="exam-finder-eyebrow">Published exams</span>
+                  <h3 className="exam-finder-title">Find a quiz</h3>
+                </div>
+                <span className="exam-finder-count">
+                  {matchingManageQuizzes.length} of {quizzes.length} exams
+                </span>
+              </div>
+              <div className="exam-search-control">
+                <Search size={18} aria-hidden="true" />
+                <input
+                  type="search"
+                  value={manageSearchQuery}
+                  onChange={(e) => setManageSearchQuery(e.target.value)}
+                  placeholder="Search by subject or exam name"
+                  aria-label="Search published exams by subject or exam name"
+                  autoComplete="off"
+                />
+                {manageSearchQuery && (
+                  <button
+                    type="button"
+                    className="exam-search-clear"
+                    aria-label="Clear published exam search"
+                    onClick={() => setManageSearchQuery('')}
+                  >
+                    <X size={17} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <p className="exam-search-hint">
+                Search using a subject name or exam title.
+              </p>
+            </section>
+          )}
+          {deleteQuizMsg && (
+            <div
+              className={`alert ${
+                deleteQuizMsg.type === 'success' ? 'alert-success' : 'alert-danger'
+              }`}
+              role="status"
+              style={{ marginBottom: '1rem' }}
+            >
+              <span>{deleteQuizMsg.text}</span>
+            </div>
+          )}
           {quizzes.length === 0 ? (
             <p className="muted">
               No quizzes published yet. Import a JSON quiz in the Studio tab.
             </p>
+          ) : matchingManageQuizzes.length === 0 ? (
+            <div className="empty-state" style={{ marginTop: '1rem' }}>
+              <Search size={22} />
+              <p className="muted">
+                No published exams match "{manageSearchQuery}".
+              </p>
+            </div>
           ) : (
             <div className="quiz-manage-list">
-              {quizzes.map((q) => (
+              {matchingManageQuizzes.map((q) => (
                 <div key={q.id} className="quiz-manage-row">
                   <div>
                     <div className="badge-row">
@@ -815,9 +926,12 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
                     <button
                       type="button"
                       className="btn btn-danger btn-sm"
-                      onClick={() => void deleteQuiz(q.id)}
+                      disabled={Boolean(deletingQuizId)}
+                      aria-label={`Delete ${q.title} permanently`}
+                      onClick={() => void handleDeleteQuiz(q)}
                     >
                       <Trash2 size={14} />
+                      {deletingQuizId === q.id ? 'Deleting...' : 'Delete'}
                     </button>
                   </div>
                 </div>
@@ -837,20 +951,26 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
               </p>
             </div>
             <div className="row-actions">
-              <select
-                value={selectedResultsQuizId}
-                onChange={(e) => setSelectedResultsQuizId(e.target.value)}
-              >
-                {quizzes.map((q) => (
-                  <option key={q.id} value={q.id}>
-                    [{q.subject}] {q.title}
-                  </option>
-                ))}
-              </select>
+              {matchingResultQuizzes.length > 0 && (
+                <select
+                  value={
+                    matchingResultQuizzes.some((quiz) => quiz.id === selectedResultsQuizId)
+                      ? selectedResultsQuizId
+                      : matchingResultQuizzes[0]?.id || ''
+                  }
+                  onChange={(e) => setSelectedResultsQuizId(e.target.value)}
+                >
+                  {matchingResultQuizzes.map((q) => (
+                    <option key={q.id} value={q.id}>
+                      [{q.subject}] {q.title}
+                    </option>
+                  ))}
+                </select>
+              )}
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                disabled={submissions.length === 0}
+                disabled={submissions.length === 0 || matchingResultQuizzes.length === 0}
                 onClick={handleExportCsv}
               >
                 <Download size={15} />
@@ -859,7 +979,57 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
             </div>
           </div>
 
-          {submissions.length === 0 ? (
+          {quizzes.length > 0 && (
+            <section className="exam-finder" aria-label="Search live exam results">
+              <div className="exam-finder-header">
+                <div>
+                  <span className="exam-finder-eyebrow">Live results</span>
+                  <h3 className="exam-finder-title">Find an exam</h3>
+                </div>
+                <span className="exam-finder-count">
+                  {matchingResultQuizzes.length} of {quizzes.length} exams
+                </span>
+              </div>
+              <div className="exam-search-control">
+                <Search size={18} aria-hidden="true" />
+                <input
+                  type="search"
+                  value={resultsExamQuery}
+                  onChange={(e) => setResultsExamQuery(e.target.value)}
+                  placeholder="Search by subject or exam name"
+                  aria-label="Search live results by subject or exam name"
+                  autoComplete="off"
+                />
+                {resultsExamQuery && (
+                  <button
+                    type="button"
+                    className="exam-search-clear"
+                    aria-label="Clear live results exam search"
+                    onClick={() => setResultsExamQuery('')}
+                  >
+                    <X size={17} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <p className="exam-search-hint">
+                Search using a subject name or exam title.
+              </p>
+            </section>
+          )}
+
+          {quizzes.length === 0 ? (
+            <div className="empty-state">
+              <Users size={26} />
+              <p className="muted">No quizzes are available to review yet.</p>
+            </div>
+          ) : matchingResultQuizzes.length === 0 ? (
+            <div className="empty-state">
+              <Search size={22} />
+              <p className="muted">
+                No exams match "{resultsExamQuery}".
+              </p>
+            </div>
+          ) : submissions.length === 0 ? (
             <div className="empty-state">
               <Users size={26} />
               <p className="muted">No student submissions recorded for this exam yet.</p>
@@ -935,7 +1105,7 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
             <div>
               <h3>Find a Student's Results</h3>
               <p className="muted">
-                Search across ALL exams by student name, email, or student ID.
+                Search across all exams by student, subject, or exam name.
               </p>
             </div>
           </div>
@@ -951,7 +1121,7 @@ export const TeacherAdminPortal: React.FC<TeacherAdminPortalProps> = ({
             <input
               type="search"
               style={{ flex: 1 }}
-              placeholder="Search by name, email address, or student ID..."
+              placeholder="Search by student, subject, or exam name..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
