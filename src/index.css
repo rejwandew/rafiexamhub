@@ -32,6 +32,12 @@ body,
   line-height: 1.5;
 }
 
+html,
+body {
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
 .app-root {
   min-height: 100vh;
 }
@@ -1358,7 +1364,7 @@ select {
   color: #c7d2fe;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 960px), (hover: none) and (pointer: coarse) {
   .portal-grid,
   .studio-grid,
   .exam-workspace {
@@ -1417,7 +1423,7 @@ select {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (hover: none) and (pointer: coarse) {
   .main-navbar {
     position: relative;
     flex-direction: column;
