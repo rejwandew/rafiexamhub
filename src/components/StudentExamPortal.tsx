@@ -8,9 +8,11 @@ import {
   EyeOff,
   Lock,
   Maximize2,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { useAntiTheftExam } from '../hooks/useAntiTheftExam';
 import {
@@ -78,6 +80,23 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   );
 
   const [selectedQuizId, setSelectedQuizId] = useState<string>('');
+  const [examSearchQuery, setExamSearchQuery] = useState('');
+  const matchingQuizzes = useMemo(() => {
+    const query = examSearchQuery.trim().toLowerCase();
+    return activeQuizzes.filter((quiz) =>
+      `${quiz.subject} ${quiz.title}`.toLowerCase().includes(query)
+    );
+  }, [activeQuizzes, examSearchQuery]);
+  const quizzesBySubject = useMemo(() => {
+    const groups = new Map<string, QuizDefinition[]>();
+    matchingQuizzes.forEach((quiz) => {
+      const subject = quiz.subject.trim() || 'Other subjects';
+      const group = groups.get(subject) || [];
+      group.push(quiz);
+      groups.set(subject, group);
+    });
+    return Array.from(groups.entries());
+  }, [matchingQuizzes]);
   const [studentName] = useState(() => user.displayName || user.email.split('@')[0]);
   const [studentId] = useState(() => user.email.toLowerCase());
   const [studentEmail] = useState(() => user.email.toLowerCase());
@@ -88,6 +107,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   const [startingExam, setStartingExam] = useState(false);
 
   const [stage, setStage] = useState<PortalStage>('hub');
+  const [reviewOnly, setReviewOnly] = useState(false);
   const [examQuestions, setExamQuestions] = useState<QuizQuestion[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -129,8 +149,11 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   }, [activeQuizzes, selectedQuizId]);
 
   const selectedQuiz = useMemo(
-    () => activeQuizzes.find((q) => q.id === selectedQuizId) || activeQuizzes[0] || null,
-    [activeQuizzes, selectedQuizId]
+    () =>
+      matchingQuizzes.find((q) => q.id === selectedQuizId) ||
+      matchingQuizzes[0] ||
+      null,
+    [matchingQuizzes, selectedQuizId]
   );
 
   const appendViolation = useCallback((event: ViolationEvent) => {
@@ -395,49 +418,55 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     return (
       <div className="portal-shell">
         <div className="card receipt-card">
-          <div className="receipt-header">
-            <div className="receipt-icon">
-              <CheckCircle2 size={32} />
+          {!reviewOnly && (
+            <div className="receipt-header">
+              <div className="receipt-icon">
+                <CheckCircle2 size={32} />
+              </div>
+              <div>
+                <span className={`pill pill-${badge.tone}`}>{badge.label}</span>
+                <h2>Exam Submission Locked</h2>
+                <p className="muted">
+                  Submit-Once policy verified and recorded in Firebase Realtime Database.
+                </p>
+              </div>
             </div>
-            <div>
-              <span className={`pill pill-${badge.tone}`}>{badge.label}</span>
-              <h2>Exam Submission Locked</h2>
-              <p className="muted">
-                Submit-Once policy verified and recorded in Firebase Realtime Database.
-              </p>
-            </div>
-          </div>
+          )}
 
-          <div className="receipt-metrics">
-            <div className="metric-box">
-              <span className="metric-label">Score</span>
-              <strong className="metric-value">
-                {receipt.score} / {receipt.totalMarks}
-              </strong>
+          {!reviewOnly && (
+            <div className="receipt-metrics">
+              <div className="metric-box">
+                <span className="metric-label">Score</span>
+                <strong className="metric-value">
+                  {receipt.score} / {receipt.totalMarks}
+                </strong>
+              </div>
+              <div className="metric-box">
+                <span className="metric-label">Percentage</span>
+                <strong className="metric-value">{receipt.percentage}%</strong>
+              </div>
+              <div className="metric-box">
+                <span className="metric-label">Correct Answers</span>
+                <strong className="metric-value">
+                  {receipt.correctCount} / {receipt.totalQuestions}
+                </strong>
+              </div>
+              <div className="metric-box">
+                <span className="metric-label">Time Taken</span>
+                <strong className="metric-value">
+                  {formatCountdown(receipt.timeTakenSeconds)}
+                </strong>
+              </div>
             </div>
-            <div className="metric-box">
-              <span className="metric-label">Percentage</span>
-              <strong className="metric-value">{receipt.percentage}%</strong>
-            </div>
-            <div className="metric-box">
-              <span className="metric-label">Correct Answers</span>
-              <strong className="metric-value">
-                {receipt.correctCount} / {receipt.totalQuestions}
-              </strong>
-            </div>
-            <div className="metric-box">
-              <span className="metric-label">Time Taken</span>
-              <strong className="metric-value">
-                {formatCountdown(receipt.timeTakenSeconds)}
-              </strong>
-            </div>
-          </div>
+          )}
 
           <section className="review-section">
-            <h3>Quiz Review</h3>
-            <p className="muted">
-              Review your selected answers and compare them with the correct answers.
-            </p>
+            <h2>{reviewOnly ? 'Review Answers' : 'Quiz Review'}</h2>
+            {!reviewOnly && (
+              <p className="muted">
+                Review your selected answers and compare them with the correct answers.
+              </p>
+            )}
             {reviewQuestions.length === 0 ? (
               <p className="empty-review">
                 Question details are unavailable for this older submission.
@@ -514,30 +543,32 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             )}
           </section>
 
-          <div className="receipt-meta-grid">
-            <div>
-              <span className="muted">Student</span>
-              <p>
-                {receipt.studentName} (<code>{receipt.studentId}</code>)
-              </p>
+          {!reviewOnly && (
+            <div className="receipt-meta-grid">
+              <div>
+                <span className="muted">Student</span>
+                <p>
+                  {receipt.studentName} (<code>{receipt.studentId}</code>)
+                </p>
+              </div>
+              <div>
+                <span className="muted">Subject & Exam</span>
+                <p>
+                  {receipt.subject} - {receipt.quizTitle}
+                </p>
+              </div>
+              <div>
+                <span className="muted">Submitted At</span>
+                <p>{new Date(receipt.submittedAt).toLocaleString()}</p>
+              </div>
+              <div>
+                <span className="muted">Security Violations Logged</span>
+                <p>{receipt.violations?.length || 0} event(s)</p>
+              </div>
             </div>
-            <div>
-              <span className="muted">Subject & Exam</span>
-              <p>
-                {receipt.subject} - {receipt.quizTitle}
-              </p>
-            </div>
-            <div>
-              <span className="muted">Submitted At</span>
-              <p>{new Date(receipt.submittedAt).toLocaleString()}</p>
-            </div>
-            <div>
-              <span className="muted">Security Violations Logged</span>
-              <p>{receipt.violations?.length || 0} event(s)</p>
-            </div>
-          </div>
+          )}
 
-          {receipt.violations && receipt.violations.length > 0 && (
+          {!reviewOnly && receipt.violations && receipt.violations.length > 0 && (
             <div className="violation-log-box">
               <h4>Security Audit Trail</h4>
               <ul>
@@ -553,13 +584,15 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             </div>
           )}
 
-          <div className="receipt-footer">
-            <Lock size={16} />
-            <span>
-              Your submission is locked. Re-attempts for{' '}
-              <strong>{receipt.studentEmail || receipt.studentId}</strong> are blocked.
-            </span>
-          </div>
+          {!reviewOnly && (
+            <div className="receipt-footer">
+              <Lock size={16} />
+              <span>
+                Your submission is locked. Re-attempts for{' '}
+                <strong>{receipt.studentEmail || receipt.studentId}</strong> are blocked.
+              </span>
+            </div>
+          )}
           <div className="row-actions" style={{ marginTop: '1rem' }}>
             <button
               type="button"
@@ -567,6 +600,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
               onClick={() => {
                 setStage('hub');
                 setReceipt(null);
+                setReviewOnly(false);
               }}
             >
               Back to My Exam Hub
@@ -780,7 +814,10 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                 type="button"
                 className="btn btn-primary btn-sm"
                 disabled={loadingQuizzes || activeQuizzes.length === 0}
-                onClick={() => setStage('select')}
+                onClick={() => {
+                  setReviewOnly(false);
+                  setStage('select');
+                }}
               >
                 <Maximize2 size={15} />
                 Take an Exam
@@ -850,6 +887,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                             className="btn btn-secondary btn-sm"
                             onClick={() => {
                               setReceipt(s);
+                              setReviewOnly(true);
                               setStage('submitted');
                             }}
                           >
@@ -870,66 +908,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
   return (
     <div className="portal-shell">
-      <div className="portal-grid">
-        <section className="card hero-rules-card">
-          <div className="badge-row">
-            <span className="pill pill-info">
-              <ShieldCheck size={14} /> Proctored Exam Mode
-            </span>
-          </div>
-          <h2>Anti-Theft Examination Rules</h2>
-          <p className="muted">
-            Read the security policy carefully before entering fullscreen mode.
-          </p>
-
-          <div className="rules-list">
-            <div className="rule-item">
-              <Maximize2 size={20} />
-              <div>
-                <strong>Mandatory Fullscreen Lock</strong>
-                <p>
-                  Exam questions open in fullscreen. Pressing <code>Esc</code> or
-                  exiting fullscreen immediately submits your current answers.
-                </p>
-              </div>
-            </div>
-
-            <div className="rule-item">
-              <AlertTriangle size={20} />
-              <div>
-                <strong>No Window or Tab Switching</strong>
-                <p>
-                  Switching tabs, Alt-Tabbing, or minimizing the browser window
-                  blacks out the screen and triggers automatic submission.
-                </p>
-              </div>
-            </div>
-
-            <div className="rule-item">
-              <EyeOff size={20} />
-              <div>
-                <strong>No Screenshots or Copying</strong>
-                <p>
-                  PrintScreen, snipping shortcuts, DevTools, right-click, copy/paste,
-                  and printing are blocked, with a live student watermark overlay.
-                </p>
-              </div>
-            </div>
-
-            <div className="rule-item">
-              <Lock size={20} />
-              <div>
-                <strong>Submit-Once Enforcement</strong>
-                <p>
-                  Each Student ID is locked atomically in Google Firebase Realtime
-                  Database and can submit only once per exam.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="card checkin-card">
+      <section className="card checkin-card">
           <h2>Student Check-In</h2>
           <p className="muted">
             Select your active exam and verify your identity to begin.
@@ -958,88 +937,147 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             </div>
           ) : (
             <form onSubmit={handleStartExam} className="checkin-form">
-              <label className="field">
-                <span>Select Examination</span>
-                <select
-                  value={selectedQuiz?.id || ''}
-                  onChange={(e) => setSelectedQuizId(e.target.value)}
-                >
-                  {activeQuizzes.map((q) => (
-                    <option key={q.id} value={q.id}>
-                      [{q.subject}] {q.title} - {q.questions.length} Qs -
-                      {q.totalMarks} Marks - {q.timerMinutes}m{' '}
-                      {q.timerSeconds > 0 ? `${q.timerSeconds}s` : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              {selectedQuiz && (
-                <div className="quiz-summary-strip">
+              <section className="exam-finder" aria-label="Find an exam">
+                <div className="exam-finder-header">
                   <div>
-                    <small>Subject</small>
-                    <strong>{selectedQuiz.subject}</strong>
+                    <span className="exam-finder-eyebrow">Exam library</span>
+                    <h3 className="exam-finder-title">Find your exam</h3>
                   </div>
-                  <div>
-                    <small>Questions</small>
-                    <strong>{selectedQuiz.questions.length}</strong>
-                  </div>
-                  <div>
-                    <small>Total Marks</small>
-                    <strong>{selectedQuiz.totalMarks}</strong>
-                  </div>
-                  <div>
-                    <small>Timer</small>
-                    <strong>
-                      {selectedQuiz.timerMinutes}m{' '}
-                      {selectedQuiz.timerSeconds > 0
-                        ? `${selectedQuiz.timerSeconds}s`
-                        : ''}
-                    </strong>
-                  </div>
+                  <span className="exam-finder-count">
+                    {matchingQuizzes.length}{' '}
+                    {matchingQuizzes.length === 1 ? 'exam' : 'exams'}
+                  </span>
                 </div>
-              )}
-
-              <div className="quiz-identity-strip">
-                <span className="muted">Signed in as</span>
-                <strong>{user.displayName || user.email}</strong>
-                <code>{user.email}</code>
-              </div>
-
-              {selectedQuiz?.accessCode && (
-                <label className="field">
-                  <span>Exam Access Code *</span>
+                <div className="exam-search-control">
+                  <Search size={18} aria-hidden="true" />
                   <input
-                    type="password"
-                    required
-                    placeholder="Enter instructor access code"
-                    value={accessCodeInput}
-                    onChange={(e) => setAccessCodeInput(e.target.value)}
+                    type="search"
+                    value={examSearchQuery}
+                    onChange={(e) => setExamSearchQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.preventDefault();
+                    }}
+                    placeholder="Search by subject or exam name"
+                    aria-label="Search active exams by subject or exam name"
+                    autoComplete="off"
                   />
-                </label>
-              )}
-
-              {gateError && (
-                <div className="alert alert-danger">
-                  <AlertTriangle size={18} />
-                  <span>{gateError}</span>
+                  {examSearchQuery && (
+                    <button
+                      type="button"
+                      className="exam-search-clear"
+                      aria-label="Clear exam search"
+                      onClick={() => setExamSearchQuery('')}
+                    >
+                      <X size={17} aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
-              )}
+                <p className="exam-search-hint">
+                  Search using a subject or exam title.
+                </p>
+              </section>
 
-              <button
-                type="submit"
-                className="btn btn-primary btn-lg"
-                disabled={startingExam}
-              >
-                <Maximize2 size={18} />
-                {startingExam
-                  ? 'Verifying & Entering Fullscreen...'
-                  : 'Enter Fullscreen & Start Exam'}
-              </button>
+              {matchingQuizzes.length === 0 ? (
+                <div className="exam-search-empty">
+                  <h3>No matching exams</h3>
+                  <p className="muted">Try another subject or exam title.</p>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setExamSearchQuery('')}
+                  >
+                    Clear search
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <label className="field">
+                    <span>Select Examination</span>
+                    <select
+                      value={selectedQuiz?.id || ''}
+                      onChange={(e) => setSelectedQuizId(e.target.value)}
+                    >
+                      {quizzesBySubject.map(([subject, subjectQuizzes]) => (
+                        <optgroup key={subject} label={subject}>
+                          {subjectQuizzes.map((quiz) => (
+                            <option key={quiz.id} value={quiz.id}>
+                              {quiz.title} - {quiz.questions.length} Qs -
+                              {quiz.totalMarks} Marks - {quiz.timerMinutes}m{' '}
+                              {quiz.timerSeconds > 0 ? `${quiz.timerSeconds}s` : ''}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </label>
+
+                  {selectedQuiz && (
+                    <div className="quiz-summary-strip">
+                      <div>
+                        <small>Subject</small>
+                        <strong>{selectedQuiz.subject}</strong>
+                      </div>
+                      <div>
+                        <small>Questions</small>
+                        <strong>{selectedQuiz.questions.length}</strong>
+                      </div>
+                      <div>
+                        <small>Total Marks</small>
+                        <strong>{selectedQuiz.totalMarks}</strong>
+                      </div>
+                      <div>
+                        <small>Timer</small>
+                        <strong>
+                          {selectedQuiz.timerMinutes}m{' '}
+                          {selectedQuiz.timerSeconds > 0
+                            ? `${selectedQuiz.timerSeconds}s`
+                            : ''}
+                        </strong>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="quiz-identity-strip">
+                    <span className="muted">Signed in as</span>
+                    <strong>{user.displayName || user.email}</strong>
+                    <code>{user.email}</code>
+                  </div>
+
+                  {selectedQuiz?.accessCode && (
+                    <label className="field">
+                      <span>Exam Access Code *</span>
+                      <input
+                        type="password"
+                        required
+                        placeholder="Enter instructor access code"
+                        value={accessCodeInput}
+                        onChange={(e) => setAccessCodeInput(e.target.value)}
+                      />
+                    </label>
+                  )}
+
+                  {gateError && (
+                    <div className="alert alert-danger">
+                      <AlertTriangle size={18} />
+                      <span>{gateError}</span>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-lg"
+                    disabled={startingExam || !selectedQuiz}
+                  >
+                    <Maximize2 size={18} />
+                    {startingExam
+                      ? 'Verifying & Entering Fullscreen...'
+                      : 'Enter Fullscreen & Start Exam'}
+                  </button>
+                </>
+              )}
             </form>
           )}
-        </section>
-      </div>
+      </section>
     </div>
   );
 };

@@ -157,6 +157,33 @@
         flex-wrap: wrap;
         gap: 0.75rem;
       }
+      .nav-menu-toggle {
+        display: none;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        border: 1px solid var(--border-strong);
+        border-radius: 10px;
+        background: var(--bg-elevated);
+        color: var(--text);
+        cursor: pointer;
+        transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+      }
+      .nav-menu-toggle:hover {
+        background: #1b2740;
+        border-color: rgba(129, 140, 248, 0.55);
+      }
+      .nav-menu-backdrop {
+        display: none;
+      }
+      .mobile-menu-heading,
+      .mobile-menu-section {
+        display: none;
+      }
+      .nav-item-icon {
+        display: none;
+      }
       .google-btn {
         display: inline-flex;
         align-items: center;
@@ -242,6 +269,14 @@
         gap: 1rem;
         margin-bottom: 1.1rem;
       }
+      #closeStudentReviewBtn {
+        position: fixed;
+        left: 50%;
+        bottom: 1.25rem;
+        z-index: 50;
+        transform: translateX(-50%);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+      }
 
       /* Pills & Tags */
       .badge-row {
@@ -303,6 +338,10 @@
         gap: 0.9rem;
         margin-top: 1.25rem;
       }
+      .checkin-card {
+        max-width: 760px;
+        margin: 0 auto;
+      }
       .rule-item {
         display: flex;
         gap: 0.85rem;
@@ -327,6 +366,121 @@
         flex-direction: column;
         gap: 1rem;
         margin-top: 1.1rem;
+      }
+      .exam-finder {
+        padding: 1rem;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(15, 21, 36, 0.72));
+      }
+      .exam-finder-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 0.8rem;
+      }
+      .exam-finder-eyebrow {
+        display: block;
+        margin-bottom: 0.15rem;
+        color: #a5b4fc;
+        font-size: 0.68rem;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+      .exam-finder-title {
+        margin: 0;
+        font-size: 1.05rem;
+      }
+      .exam-finder-count {
+        flex: 0 0 auto;
+        padding: 0.3rem 0.55rem;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: rgba(15, 21, 36, 0.7);
+        color: #c7d2fe;
+        font-size: 0.72rem;
+        font-weight: 700;
+      }
+      .exam-search-control {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+      .exam-search-control > svg {
+        position: absolute;
+        left: 0.85rem;
+        color: var(--text-muted);
+        pointer-events: none;
+      }
+      .exam-search-control input {
+        width: 100%;
+        min-width: 0;
+        min-height: 48px;
+        padding: 0.7rem 2.8rem;
+        border: 1px solid var(--border-strong);
+        border-radius: 11px;
+        outline: none;
+        background: var(--bg-input);
+        color: var(--text);
+        font: inherit;
+        font-size: 0.9rem;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease;
+      }
+      .exam-search-control input:focus {
+        border-color: #818cf8;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16);
+      }
+      .exam-search-control input::placeholder {
+        color: #748198;
+      }
+      .exam-search-control input::-webkit-search-cancel-button {
+        -webkit-appearance: none;
+      }
+      .exam-search-clear {
+        position: absolute;
+        right: 0.4rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+      }
+      .exam-search-clear:hover {
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--text);
+      }
+      .exam-search-hint {
+        margin: 0.5rem 0 0;
+        color: var(--text-muted);
+        font-size: 0.76rem;
+      }
+      .exam-search-empty {
+        display: grid;
+        justify-items: center;
+        gap: 0.4rem;
+        padding: 1.4rem 1rem;
+        border: 1px dashed var(--border-strong);
+        border-radius: 12px;
+        background: rgba(15, 21, 36, 0.55);
+        text-align: center;
+      }
+      .exam-search-empty h3,
+      .exam-search-empty p {
+        margin: 0;
+      }
+      .exam-search-empty h3 {
+        font-size: 0.98rem;
+      }
+      .exam-search-empty .btn {
+        margin-top: 0.35rem;
       }
       .field {
         display: flex;
@@ -1123,10 +1277,12 @@
 
       @media (max-width: 720px) {
         .main-navbar {
-          position: relative;
-          flex-direction: column;
-          align-items: stretch;
-          gap: 0.8rem;
+          position: sticky;
+          flex-direction: row;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: nowrap;
+          gap: 0.5rem;
           padding: 0.8rem 0.75rem;
         }
         .brand,
@@ -1137,31 +1293,277 @@
           font-size: 0.7rem;
           overflow-wrap: anywhere;
         }
-        .role-switcher {
-          flex-wrap: wrap;
-          justify-content: stretch;
-          width: 100%;
-        }
-        .role-btn {
-          flex: 1 1 auto;
-          min-width: 0;
-          min-height: 44px;
-          justify-content: center;
-          padding: 0.55rem 0.4rem;
-          text-align: center;
-          line-height: 1.25;
+        .nav-menu-toggle {
+          display: inline-flex;
+          flex: 0 0 auto;
         }
         .nav-right {
-          width: 100%;
+          position: fixed;
+          top: 0;
+          right: 0;
+          bottom: 0;
+          z-index: 60;
+          width: min(88vw, 380px);
+          max-width: 100%;
+          min-height: 100vh;
+          min-height: 100dvh;
+          margin: 0;
+          padding: 1.25rem;
+          flex-direction: column;
+          align-items: stretch;
+          justify-content: flex-start;
+          flex-wrap: nowrap;
+          gap: 1.25rem;
+          overflow-y: auto;
+          background:
+            radial-gradient(circle at 100% 0, rgba(99, 102, 241, 0.15), transparent 35%),
+            linear-gradient(180deg, #151e32, #0b0f19 70%);
+          border-left: 1px solid var(--border-strong);
+          border-radius: 20px 0 0 20px;
+          box-shadow: -24px 0 70px rgba(0, 0, 0, 0.48);
+          transform: translateX(105%);
+          visibility: hidden;
+          transition: transform 0.24s ease, visibility 0.24s ease;
+        }
+        .nav-right.menu-open {
+          transform: translateX(0);
+          visibility: visible;
+        }
+        .nav-menu-backdrop {
+          display: block;
+          position: fixed;
+          inset: 0;
+          z-index: 39;
+          padding: 0;
+          border: 0;
+          background: rgba(3, 7, 18, 0.68);
+          backdrop-filter: blur(4px);
+          opacity: 0;
+          visibility: hidden;
+          transition: opacity 0.24s ease, visibility 0.24s ease;
+        }
+        .nav-menu-backdrop.is-open {
+          opacity: 1;
+          visibility: visible;
+        }
+        body.mobile-menu-open {
+          overflow: hidden;
+        }
+        .mobile-menu-heading {
+          display: flex;
+          align-items: center;
           justify-content: space-between;
+          gap: 1rem;
+          padding-bottom: 1.1rem;
+          border-bottom: 1px solid var(--border);
+        }
+        .mobile-menu-eyebrow {
+          display: block;
+          margin-bottom: 0.15rem;
+          color: #a5b4fc;
+          font-size: 0.68rem;
+          font-weight: 800;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+        }
+        .mobile-menu-heading h2 {
+          margin: 0;
+          font-size: 1.25rem;
+        }
+        .mobile-menu-close {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex: 0 0 auto;
+          width: 42px;
+          height: 42px;
+          border: 1px solid var(--border-strong);
+          border-radius: 12px;
+          background: rgba(255, 255, 255, 0.04);
+          color: var(--text);
+          cursor: pointer;
+        }
+        .mobile-menu-section {
+          display: block;
+          margin: 0 0 -0.85rem 0.15rem;
+          color: var(--text-muted);
+          font-size: 0.7rem;
+          font-weight: 700;
+          letter-spacing: 0.1em;
+          text-transform: uppercase;
+        }
+        .role-switcher {
+          display: flex;
+          flex-direction: column;
+          flex-wrap: nowrap;
+          justify-content: flex-start;
+          width: 100%;
+          gap: 0.35rem;
+          padding: 0;
+          border: 0;
+          background: transparent;
+        }
+        .role-btn {
+          flex: 0 0 auto;
+          width: 100%;
+          min-width: 0;
+          min-height: 52px;
+          justify-content: flex-start;
+          gap: 0.8rem;
+          padding: 0.7rem 0.8rem;
+          border: 1px solid transparent;
+          border-radius: 12px;
+          color: #cbd5e1;
+          text-align: left;
+          line-height: 1.25;
+        }
+        .nav-item-icon {
+          display: inline-flex;
+          flex: 0 0 auto;
+          width: 20px;
+          height: 20px;
+          color: #94a3b8;
+        }
+        .role-btn.active {
+          border-color: rgba(129, 140, 248, 0.35);
+          background: linear-gradient(105deg, rgba(99, 102, 241, 0.27), rgba(99, 102, 241, 0.1));
+          color: #fff;
+          box-shadow: inset 3px 0 0 #818cf8;
+        }
+        .role-btn.active .nav-item-icon {
+          color: #a5b4fc;
+        }
+        .role-btn:hover {
+          background-color: rgba(255, 255, 255, 0.06);
+        }
+        .student-results-wrap {
+          overflow: visible;
+        }
+        .table-wrap .student-results-table {
+          width: 100%;
+          min-width: 0;
+          border-collapse: separate;
+          border-spacing: 0;
+        }
+        .student-results-table thead {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          padding: 0;
+          margin: -1px;
+          overflow: hidden;
+          clip: rect(0, 0, 0, 0);
+          white-space: nowrap;
+          border: 0;
+        }
+        .student-results-table tbody {
+          display: grid;
+          gap: 0.85rem;
+        }
+        .student-results-table tbody tr {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 0.85rem 1rem;
+          padding: 1rem;
+          border: 1px solid var(--border);
+          border-radius: 14px;
+          background: linear-gradient(145deg, rgba(22, 31, 51, 0.96), rgba(15, 21, 36, 0.96));
+          box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14);
+        }
+        .student-results-table tbody td {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          justify-content: center;
+          min-width: 0;
+          padding: 0;
+          border: 0;
+          color: var(--text);
+          font-size: 0.88rem;
+          line-height: 1.4;
+          overflow-wrap: anywhere;
+        }
+        .student-results-table tbody td::before {
+          content: attr(data-label);
+          margin-bottom: 0.2rem;
+          color: var(--text-muted);
+          font-size: 0.66rem;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+        }
+        .student-results-table tbody td:first-child {
+          grid-column: 1 / -1;
+          padding-bottom: 0.8rem;
+          border-bottom: 1px solid var(--border);
+        }
+        .student-results-table tbody td:first-child::before {
+          content: none;
+        }
+        .student-results-table tbody td:first-child strong {
+          line-height: 1.45;
+        }
+        .student-results-table tbody td:first-child .muted {
+          margin-top: 0.2rem;
+          font-size: 0.82rem;
+        }
+        .student-results-table tbody td:nth-child(5),
+        .student-results-table tbody td:nth-child(7),
+        .student-results-table tbody td:last-child {
+          grid-column: 1 / -1;
+        }
+        .student-results-table tbody td:nth-child(5) {
+          flex-direction: row;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.75rem;
+        }
+        .student-results-table tbody td:nth-child(5)::before {
+          margin: 0;
+          flex: 0 0 auto;
+        }
+        .student-results-table tbody td:nth-child(5) .pill {
+          max-width: 70%;
+          white-space: normal;
+          text-align: center;
+        }
+        .student-results-table tbody td:last-child .btn {
+          width: 100%;
+          min-height: 44px;
+        }
+        #authHeaderSlot,
+        .user-chip {
+          width: 100%;
+        }
+        #authHeaderSlot {
+          margin-top: auto;
+          padding-top: 1.15rem;
+          border-top: 1px solid var(--border);
         }
         .user-chip {
+          display: flex;
           min-width: 0;
           max-width: 100%;
+          justify-content: flex-start;
+          padding: 0.8rem;
+          border-radius: 14px;
+          background: rgba(255, 255, 255, 0.045);
         }
         .user-chip > span {
+          flex: 1 1 auto;
           min-width: 0;
           overflow-wrap: anywhere;
+        }
+        .user-chip img {
+          width: 36px;
+          height: 36px;
+        }
+        .user-chip .btn {
+          min-height: 40px;
+          padding: 0.45rem 0.65rem;
+          border: 1px solid var(--border-strong);
+          border-radius: 9px;
+          white-space: nowrap;
         }
         .google-btn {
           min-height: 44px;
@@ -1407,15 +1809,58 @@
             <span class="brand-sub">Anti-Theft Proctored Exam Platform</span>
           </div>
         </div>
-        <div class="nav-right">
+        <button
+          type="button"
+          class="nav-menu-toggle"
+          id="navMenuToggle"
+          aria-label="Open navigation menu"
+          aria-controls="navMenu"
+          aria-expanded="false"
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <div class="nav-right" id="navMenu" aria-hidden="false">
+          <div class="mobile-menu-heading">
+            <div>
+              <span class="mobile-menu-eyebrow">ShieldExam</span>
+              <h2>Menu</h2>
+            </div>
+            <button type="button" class="mobile-menu-close" id="navMenuClose" aria-label="Close navigation menu">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="m18 6-12 12M6 6l12 12"></path>
+              </svg>
+            </button>
+          </div>
+          <span class="mobile-menu-section">Workspace</span>
           <nav class="role-switcher" aria-label="Portal Mode">
-            <button type="button" class="role-btn active" id="navStudentBtn">Student Exam</button>
-            <button type="button" class="role-btn" id="navHubBtn">My Exam Hub</button>
-            <button type="button" class="role-btn" id="navAdminBtn">Teacher / Admin Studio</button>
+            <button type="button" class="role-btn active" id="navStudentBtn">
+              <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="3" width="16" height="18" rx="2"></rect>
+                <path d="M8 7h8M8 11h8M8 15h5"></path>
+              </svg>
+              Student Exam
+            </button>
+            <button type="button" class="role-btn" id="navHubBtn">
+              <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m3 10 9-7 9 7"></path>
+                <path d="M5 9v11h14V9M9 20v-6h6v6"></path>
+              </svg>
+              My Exam Hub
+            </button>
+            <button type="button" class="role-btn" id="navAdminBtn">
+              <svg class="nav-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"></path>
+                <path d="m9 12 2 2 4-4"></path>
+              </svg>
+              Teacher / Admin Studio
+            </button>
           </nav>
           <div id="authHeaderSlot"></div>
         </div>
       </header>
+      <div class="nav-menu-backdrop" id="navMenuBackdrop" aria-hidden="true"></div>
 
       <main id="mainContent"></main>
     </div>
@@ -1532,6 +1977,7 @@
         studentId: '',
         studentEmail: '',
         accessCodeInput: '',
+        studentQuizSearchQuery: '',
         gateError: null,
         startingExam: false,
         studentStage: 'select', // 'select' | 'active' | 'submitted'
@@ -2448,20 +2894,32 @@
           .map(
             (s, index) => `
             <tr>
-              <td><strong>${escapeHtml(s.quizTitle)}</strong><div class="muted">${escapeHtml(s.subject)}</div></td>
-              <td><strong>${s.score} / ${s.totalMarks}</strong></td>
-              <td>${s.percentage}%</td>
-              <td class="mono">${s.timeTakenSeconds}s</td>
-              <td><span class="pill ${reasonBadge(s.reason).tone === 'success' ? 'pill-success' : reasonBadge(s.reason).tone === 'warn' ? 'pill-warn' : 'pill-danger'}">${escapeHtml(reasonBadge(s.reason).label)}</span></td>
-              <td>${s.violations?.length || 0}</td>
-              <td>${new Date(s.submittedAt).toLocaleString()}</td>
-              <td><button type="button" class="btn btn-secondary btn-sm" data-review-result="${index}">Review answers</button></td>
+              <td data-label="Exam"><strong>${escapeHtml(s.quizTitle)}</strong><div class="muted">${escapeHtml(s.subject)}</div></td>
+              <td data-label="Score"><strong>${s.score} / ${s.totalMarks}</strong></td>
+              <td data-label="Percentage">${s.percentage}%</td>
+              <td data-label="Time" class="mono">${s.timeTakenSeconds}s</td>
+              <td data-label="Status"><span class="pill ${reasonBadge(s.reason).tone === 'success' ? 'pill-success' : reasonBadge(s.reason).tone === 'warn' ? 'pill-warn' : 'pill-danger'}">${escapeHtml(reasonBadge(s.reason).label)}</span></td>
+              <td data-label="Violations">${s.violations?.length || 0}</td>
+              <td data-label="Submitted">${new Date(s.submittedAt).toLocaleString()}</td>
+              <td data-label="Review"><button type="button" class="btn btn-secondary btn-sm" data-review-result="${index}">Review answers</button></td>
             </tr>`
           )
           .join('');
         container.innerHTML = `
           <div class="portal-shell">
-            <div class="card">
+            ${
+              state.studentHubReview
+                ? `<section class="card receipt-card">
+                     <div class="card-head">
+                       <div>
+                         <h2>Review Answers</h2>
+                         <p class="muted">${escapeHtml(state.studentHubReview.quizTitle)} - ${escapeHtml(state.studentHubReview.subject)}</p>
+                       </div>
+                       <button type="button" class="btn btn-secondary btn-sm" id="closeStudentReviewBtn">Back to My Results</button>
+                     </div>
+                     ${renderAnswerReview(state.studentHubReview)}
+                   </section>`
+                : `<div class="card">
               <div class="card-head">
                 <div>
                   <h2>My Exam Hub</h2>
@@ -2473,20 +2931,13 @@
               ${
                 results.length === 0
                   ? `<div class="empty-state"><p class="muted">No results yet - take your first exam.</p></div>`
-                  : `<div class="table-wrap"><table class="results-table">
+                  : `<div class="table-wrap student-results-wrap"><table class="results-table student-results-table">
                       <thead><tr><th>Exam</th><th>Score</th><th>%</th><th>Time</th><th>Trigger</th><th>Violations</th><th>Submitted</th><th>Review</th></tr></thead>
                       <tbody>${rows}</tbody>
                     </table></div>`
               }
-              ${
-                state.studentHubReview
-                  ? `<div class="student-review-panel">
-                       ${renderAnswerReview(state.studentHubReview)}
-                       <button type="button" class="btn btn-secondary btn-sm" id="closeStudentReviewBtn">Back to My Results</button>
-                     </div>`
-                  : ''
-              }
-            </div>
+            </div>`
+            }
           </div>
         `;
         document.getElementById('hubTakeExamBtn')?.addEventListener('click', () => {
@@ -2561,10 +3012,14 @@
         }
 
         const activeQuizzes = state.quizzes.filter((q) => q.isActive);
-        if (!state.selectedQuizId && activeQuizzes.length > 0) {
-          state.selectedQuizId = activeQuizzes[0].id;
+        const normalizedSearch = state.studentQuizSearchQuery.trim().toLowerCase();
+        const matchingQuizzes = activeQuizzes.filter((quiz) =>
+          `${quiz.subject || ''} ${quiz.title || ''}`.toLowerCase().includes(normalizedSearch)
+        );
+        if (!matchingQuizzes.some((quiz) => quiz.id === state.selectedQuizId)) {
+          state.selectedQuizId = matchingQuizzes[0]?.id || '';
         }
-        const selectedQuiz = activeQuizzes.find((q) => q.id === state.selectedQuizId) || activeQuizzes[0] || null;
+        const selectedQuiz = matchingQuizzes.find((q) => q.id === state.selectedQuizId) || null;
 
         let formBodyHtml = '';
         if (state.loadingQuizzes) {
@@ -2576,30 +3031,64 @@
               <p class="muted">Ask your teacher or admin to upload a JSON quiz and activate it in the Teacher Studio.</p>
             </div>`;
         } else {
-          const optionsHtml = activeQuizzes
-            .map(
-              (q) =>
-                `<option value="${escapeHtml(q.id)}" ${q.id === selectedQuiz?.id ? 'selected' : ''}>
-                  [${escapeHtml(q.subject)}] ${escapeHtml(q.title)} - ${q.questions.length} Qs - ${q.totalMarks} Marks - ${q.timerMinutes}m ${q.timerSeconds > 0 ? `${q.timerSeconds}s` : ''}
-                </option>`
-            )
-            .join('');
+          const quizzesBySubject = new Map();
+          matchingQuizzes.forEach((quiz) => {
+            const subject = quiz.subject?.trim() || 'Other subjects';
+            if (!quizzesBySubject.has(subject)) quizzesBySubject.set(subject, []);
+            quizzesBySubject.get(subject).push(quiz);
+          });
+          const optionsHtml = Array.from(quizzesBySubject, ([subject, quizzes]) => `
+            <optgroup label="${escapeHtml(subject)}">
+              ${quizzes.map((quiz) => `
+                <option value="${escapeHtml(quiz.id)}" ${quiz.id === selectedQuiz?.id ? 'selected' : ''}>
+                  ${escapeHtml(quiz.title)} - ${quiz.questions.length} Qs - ${quiz.totalMarks} Marks - ${quiz.timerMinutes}m ${quiz.timerSeconds > 0 ? `${quiz.timerSeconds}s` : ''}
+                </option>`).join('')}
+            </optgroup>`).join('');
 
           formBodyHtml = `
             <form id="checkinForm" class="checkin-form">
-              <label class="field">
-                <span>Select Examination</span>
-                <select id="studentQuizSelect">${optionsHtml}</select>
-              </label>
+              <section class="exam-finder" aria-label="Find an exam">
+                <div class="exam-finder-header">
+                  <div>
+                    <span class="exam-finder-eyebrow">Exam library</span>
+                    <h3 class="exam-finder-title">Find your exam</h3>
+                  </div>
+                  <span class="exam-finder-count">${matchingQuizzes.length} ${matchingQuizzes.length === 1 ? 'exam' : 'exams'}</span>
+                </div>
+                <div class="exam-search-control">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <path d="m20 20-4-4"></path>
+                  </svg>
+                  <input
+                    type="search"
+                    id="studentQuizSearch"
+                    value="${escapeHtml(state.studentQuizSearchQuery)}"
+                    placeholder="Search by subject or exam name"
+                    aria-label="Search active exams by subject or exam name"
+                    autocomplete="off"
+                  />
+                  ${state.studentQuizSearchQuery ? `<button type="button" class="exam-search-clear" id="clearExamSearch" aria-label="Clear exam search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"></path></svg></button>` : ''}
+                </div>
+                <p class="exam-search-hint">Search using a subject or exam title.</p>
+              </section>
               ${
-                selectedQuiz
-                  ? `<div class="quiz-summary-strip">
+                matchingQuizzes.length === 0
+                  ? `<div class="exam-search-empty">
+                       <h3>No matching exams</h3>
+                       <p class="muted">Try another subject or exam title.</p>
+                       <button type="button" class="btn btn-secondary btn-sm" id="clearExamSearchEmpty">Clear search</button>
+                     </div>`
+                  : `<label class="field">
+                       <span>Select Examination</span>
+                       <select id="studentQuizSelect">${optionsHtml}</select>
+                     </label>
+                     <div class="quiz-summary-strip">
                        <div><small>Subject</small><strong>${escapeHtml(selectedQuiz.subject)}</strong></div>
                        <div><small>Questions</small><strong>${selectedQuiz.questions.length}</strong></div>
                        <div><small>Total Marks</small><strong>${selectedQuiz.totalMarks}</strong></div>
                        <div><small>Timer</small><strong>${selectedQuiz.timerMinutes}m ${selectedQuiz.timerSeconds > 0 ? `${selectedQuiz.timerSeconds}s` : ''}</strong></div>
                      </div>`
-                  : ''
               }
               <div class="quiz-summary-strip" style="grid-template-columns:repeat(2,1fr);">
                 <div><small>Signed in as</small><strong>${escapeHtml(state.studentName)}</strong></div>
@@ -2615,61 +3104,43 @@
                   : ''
               }
               ${state.gateError ? `<div class="alert alert-danger"><span>${escapeHtml(state.gateError)}</span></div>` : ''}
-              <button type="submit" class="btn btn-primary btn-lg" ${state.startingExam ? 'disabled' : ''}>
+              ${selectedQuiz ? `<button type="submit" class="btn btn-primary btn-lg" ${state.startingExam ? 'disabled' : ''}>
                 ${state.startingExam ? 'Verifying & Entering Fullscreen...' : 'Enter Fullscreen & Start Exam'}
-              </button>
+              </button>` : ''}
             </form>
           `;
         }
 
         container.innerHTML = `
           <div class="portal-shell">
-            <div class="portal-grid">
-              <section class="card">
-                <div class="badge-row"><span class="pill pill-info">Proctored Exam Mode</span></div>
-                <h2>Anti-Theft Examination Rules</h2>
-                <p class="muted">Read the security policy carefully before entering fullscreen mode.</p>
-                <div class="rules-list">
-                  <div class="rule-item">
-                    <span class="rule-icon">FS</span>
-                    <div>
-                      <strong>Mandatory Fullscreen Lock</strong>
-                      <p>Exam questions open in fullscreen. Pressing <code>Esc</code> or exiting fullscreen immediately submits your current answers.</p>
-                    </div>
-                  </div>
-                  <div class="rule-item">
-                    <span class="rule-icon">!</span>
-                    <div>
-                      <strong>No Window or Tab Switching</strong>
-                      <p>Switching tabs, Alt-Tabbing, or minimizing the browser window blacks out the screen and triggers automatic submission.</p>
-                    </div>
-                  </div>
-                  <div class="rule-item">
-                    <span class="rule-icon">!</span>
-                    <div>
-                      <strong>No Screenshots or Copying</strong>
-                      <p>PrintScreen, snipping shortcuts, DevTools, right-click, copy/paste, and printing are blocked, with a live student watermark overlay.</p>
-                    </div>
-                  </div>
-                  <div class="rule-item">
-                    <span class="rule-icon">!</span>
-                    <div>
-                      <strong>Submit-Once Enforcement</strong>
-                      <p>Each Student ID is locked atomically in Google Firebase Realtime Database and can submit only once per exam.</p>
-                    </div>
-                  </div>
-                </div>
-              </section>
-              <section class="card">
+              <section class="card checkin-card">
                 <h2>Student Check-In</h2>
                 <p class="muted">Select your active exam and verify your identity to begin.</p>
                 ${state.dbError ? `<div class="alert alert-danger"><span>${escapeHtml(state.dbError)}</span></div>` : ''}
                 ${formBodyHtml}
               </section>
-            </div>
           </div>
         `;
 
+        document.getElementById('studentQuizSearch')?.addEventListener('input', (e) => {
+          const searchInput = e.target;
+          const cursorPosition = searchInput.selectionStart;
+          state.studentQuizSearchQuery = searchInput.value;
+          renderStudentPortal(container);
+          const updatedSearchInput = document.getElementById('studentQuizSearch');
+          updatedSearchInput?.focus();
+          updatedSearchInput?.setSelectionRange(cursorPosition, cursorPosition);
+        });
+        document.getElementById('studentQuizSearch')?.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') e.preventDefault();
+        });
+        const clearExamSearch = () => {
+          state.studentQuizSearchQuery = '';
+          renderStudentPortal(container);
+          document.getElementById('studentQuizSearch')?.focus();
+        };
+        document.getElementById('clearExamSearch')?.addEventListener('click', clearExamSearch);
+        document.getElementById('clearExamSearchEmpty')?.addEventListener('click', clearExamSearch);
         document.getElementById('studentQuizSelect')?.addEventListener('change', (e) => {
           state.selectedQuizId = e.target.value;
           render();
@@ -3326,10 +3797,28 @@ async function signInWithGoogle() {
 }
 
 async function signOutGoogle() {
+  setMobileMenuOpen(false);
   try {
     await signOut(auth);
   } catch { }
   render();
+}
+
+function setMobileMenuOpen(isOpen) {
+  const toggle = document.getElementById('navMenuToggle');
+  const menu = document.getElementById('navMenu');
+  const backdrop = document.getElementById('navMenuBackdrop');
+  if (!toggle || !menu || !backdrop) return;
+  menu.classList.toggle('menu-open', isOpen);
+  menu.setAttribute('aria-hidden', String(!isOpen && window.innerWidth <= 720));
+  backdrop.classList.toggle('is-open', isOpen);
+  backdrop.setAttribute('aria-hidden', String(!isOpen));
+  document.body.classList.toggle('mobile-menu-open', isOpen);
+  toggle.setAttribute('aria-expanded', String(isOpen));
+  toggle.setAttribute('aria-label', isOpen ? 'Close navigation menu' : 'Open navigation menu');
+  if (isOpen) {
+    window.requestAnimationFrame(() => document.getElementById('navMenuClose')?.focus());
+  }
 }
 
 function renderAuthHeader() {
@@ -3482,19 +3971,46 @@ onAuthStateChanged(auth, (user) => {
 });
 
 document.getElementById('navStudentBtn').addEventListener('click', () => {
+  setMobileMenuOpen(false);
   state.role = 'student';
   state.studentTab = 'exam';
   render();
 });
 document.getElementById('navHubBtn').addEventListener('click', () => {
+  setMobileMenuOpen(false);
   state.role = 'student';
   state.studentTab = 'hub';
   render();
 });
 document.getElementById('navAdminBtn').addEventListener('click', () => {
+  setMobileMenuOpen(false);
   state.role = 'admin';
   if (state.adminTab === 'results') subscribeQuizResults();
   render();
+});
+document.getElementById('navMenuToggle').addEventListener('click', () => {
+  const isOpen = document.getElementById('navMenuToggle').getAttribute('aria-expanded') === 'true';
+  setMobileMenuOpen(!isOpen);
+});
+document.getElementById('navMenuClose').addEventListener('click', () => {
+  setMobileMenuOpen(false);
+  document.getElementById('navMenuToggle').focus();
+});
+document.addEventListener('click', (event) => {
+  const header = document.getElementById('mainNavbar');
+  if (event.target instanceof Node && header && !header.contains(event.target)) {
+    setMobileMenuOpen(false);
+  }
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    const isOpen = document.getElementById('navMenuToggle').getAttribute('aria-expanded') === 'true';
+    setMobileMenuOpen(false);
+    if (isOpen) document.getElementById('navMenuToggle').focus();
+  }
+});
+window.addEventListener('resize', () => {
+  if (window.innerWidth > 720) setMobileMenuOpen(false);
 });
 
 onValue(
